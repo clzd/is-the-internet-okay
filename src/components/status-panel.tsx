@@ -26,7 +26,7 @@ type Props = { services: Service[]; windowStart: string; checkedAt: string; copy
 export function StatusPanel({ services, windowStart, checkedAt, copy }: Props) {
   const local = useInBrowser()
   return (
-    <section aria-labelledby="services-heading" className="flex flex-col gap-6">
+    <section aria-labelledby="services-heading" className="flex flex-col gap-10">
       <div className="flex flex-col gap-2">
         <h2 id="services-heading" className="text-2xl font-semibold tracking-tight">{copy.heading}</h2>
         <p className="max-w-2xl text-muted-foreground">{copy.note}</p>
@@ -42,7 +42,7 @@ export function StatusPanel({ services, windowStart, checkedAt, copy }: Props) {
         if (!group.length) return null
         return (
           <div key={category} className="flex flex-col">
-            <h3 className="border-b pb-2 text-sm font-medium text-muted-foreground">{copy.categories[category]}</h3>
+            <h3 className="flex items-baseline justify-between gap-4 border-b-2 border-foreground pb-2 font-heading text-xl font-bold tracking-tight">{copy.categories[category]}<span className="font-sans text-sm font-normal tracking-normal text-muted-foreground">{group.length} {group.length === 1 ? "service" : "services"}</span></h3>
             <ul>
               {group.map((service) => {
                 const status = statusAt(service, checkedAt)
