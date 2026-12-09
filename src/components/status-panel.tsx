@@ -28,7 +28,7 @@ export function StatusPanel({ services, windowStart, checkedAt, copy }: Props) {
   return (
     <section aria-labelledby="services-heading" className="flex flex-col gap-10">
       <div className="flex flex-col gap-2">
-        <h2 id="services-heading" className="text-2xl font-semibold tracking-tight">{copy.heading}</h2>
+        <h2 id="services-heading" className="font-heading text-3xl font-bold tracking-tight">{copy.heading}</h2>
         <p className="max-w-2xl text-muted-foreground">{copy.note}</p>
         <ul className="flex flex-wrap gap-x-5 gap-y-1 pt-1 text-sm text-muted-foreground">
           {(Object.keys(COLOR) as Status[]).map((s) => (

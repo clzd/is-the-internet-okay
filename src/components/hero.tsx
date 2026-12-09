@@ -31,7 +31,7 @@ export function Hero({ verdict: v, lines, checkedAt, sample, site, copy, words }
       <div className={BAND[v.level]}>
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 pt-10 pb-24 sm:px-6 sm:pt-14 sm:pb-28">
           <h1 className="font-heading text-[clamp(1.25rem,2.6vw,1.75rem)] leading-tight font-bold tracking-tight text-balance">{site.title}</h1>
-          <p className="font-heading text-[clamp(3.5rem,13vw,9rem)] leading-[0.92] font-extrabold tracking-tight" data-testid="verdict-word">{words[v.level]}</p>
+          <p className="font-heading text-[clamp(3.5rem,13vw,9rem)] leading-[0.92] font-bold tracking-tight" data-testid="verdict-word">{words[v.level]}</p>
           {lines[0] ? <p className="max-w-2xl text-lg leading-snug font-medium text-pretty sm:text-2xl">{lines[0]}</p> : null}
           <p className="text-sm opacity-80">{copy.lastChecked} <LocalTime iso={checkedAt} /></p>
         </div>

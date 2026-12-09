@@ -34,7 +34,7 @@ export function SignupForm({ options, copy, categories }: Props) {
       <form onSubmit={submit} noValidate className="mx-auto grid w-full max-w-5xl gap-x-12 gap-y-10 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-20">
         <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-3">
-            <h2 id="signup-heading" className="font-heading text-4xl leading-[1.02] font-extrabold tracking-tight text-balance sm:text-5xl">{copy.heading}</h2>
+            <h2 id="signup-heading" className="font-heading text-4xl leading-[1.02] font-bold tracking-tight text-balance sm:text-5xl">{copy.heading}</h2>
             <p className="max-w-md text-lg leading-snug">{copy.note}</p>
           </div>
 

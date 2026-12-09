@@ -11,7 +11,7 @@ export function OutageList({ outages, copy }: { outages: Outage[]; copy: PageCop
   return (
     <section aria-labelledby="outages-heading" className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <h2 id="outages-heading" className="text-2xl font-semibold tracking-tight">{copy.heading}</h2>
+        <h2 id="outages-heading" className="font-heading text-3xl font-bold tracking-tight">{copy.heading}</h2>
         <p className="max-w-2xl text-muted-foreground">{copy.note}</p>
       </div>
       {rows.length === 0 ? <p>{copy.empty}</p> : (
