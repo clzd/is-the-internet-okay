@@ -1,20 +1,55 @@
 import type { PageCopy } from "@/content/copy"
-import type { Verdict } from "@/lib/verdict"
-import { Badge } from "@/components/ui/badge"
+import type { Verdict, VerdictLevel } from "@/lib/verdict"
 import { LocalTime } from "@/components/local-time"
 
 type Props = { verdict: Verdict; lines: string[]; checkedAt: string; sample: boolean; site: PageCopy["site"]; copy: PageCopy["hero"]; words: PageCopy["verdict"]["words"] }
 
-export function Hero({ verdict, lines, checkedAt, sample, site, copy, words }: Props) {
+/* The band takes the colour of the answer. Text colours are picked to pass contrast on each. */
+const BAND: Record<VerdictLevel, string> = {
+  ok: "bg-[#0c7a54] text-white",
+  mostly: "bg-[#f2b705] text-[#241b00]",
+  "not-ok": "bg-[#c8401c] text-white",
+}
+/* Same colours as the service rows below, so a mark means the same thing everywhere. */
+const MARK = { down: "bg-red-600", degraded: "bg-orange-500", minor: "bg-amber-300", unknown: "bg-zinc-300", up: "bg-emerald-500" }
+
+const list = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`)
+
+export function Hero({ verdict: v, lines, checkedAt, sample, site, copy, words }: Props) {
+  const f = copy.facts
+  const places = [...v.placesDown.map((p) => `${p}: ${f.nationwide}`), ...v.placesDisrupted.map((p) => `${p}: ${f.disrupted}`)]
+  const major = [...v.servicesDown, ...v.servicesDegraded]
+  const facts = [
+    { label: f.places, href: "#outages-heading", mark: v.placesDown.length ? MARK.down : v.placesDisrupted.length ? MARK.degraded : MARK.up, value: places.length ? places.join(". ") : f.placesNone },
+    { label: f.major, href: "#services-heading", mark: v.servicesDown.length ? MARK.down : major.length ? MARK.degraded : MARK.up, value: major.length ? list(major) : f.majorNone.replace("{count}", String(v.serviceCount)) },
+    { label: f.minor, href: "#services-heading", mark: v.servicesMinor.length ? MARK.minor : MARK.up, value: v.servicesMinor.length ? list(v.servicesMinor) : f.minorNone },
+    ...(v.servicesUnreadable.length ? [{ label: f.unreadable, href: "#services-heading", mark: MARK.unknown, value: list(v.servicesUnreadable) }] : []),
+  ]
+
   return (
-    <header className="flex flex-col gap-5 pt-12 sm:pt-20">
-      <h1 className="text-base font-medium text-muted-foreground">{site.title}</h1>
-      <p className="text-5xl font-semibold tracking-tight sm:text-7xl" data-testid="verdict-word">{words[verdict.level]}</p>
-      <p className="max-w-2xl text-lg leading-relaxed text-pretty sm:text-xl">{lines.join(" ")}</p>
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
-        <span>{copy.lastChecked} <LocalTime iso={checkedAt} /></span>
-        {sample ? <Badge variant="secondary">{copy.sampleNote}</Badge> : null}
-      </p>
+    <header>
+      <div className={BAND[v.level]}>
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 pt-8 pb-24 sm:px-6 sm:pt-10 sm:pb-28">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+            <h1 className="text-base font-medium sm:text-lg">{site.title}</h1>
+            <p className="text-sm opacity-90">{copy.lastChecked} <LocalTime iso={checkedAt} /></p>
+          </div>
+          <p className="font-heading text-[clamp(3.5rem,13vw,9rem)] leading-[0.92] font-extrabold tracking-tight" data-testid="verdict-word">{words[v.level]}</p>
+          {lines[0] ? <p className="max-w-2xl text-lg leading-snug font-medium text-pretty sm:text-2xl">{lines[0]}</p> : null}
+        </div>
+      </div>
+
+      <div className="mx-auto -mt-16 w-full max-w-5xl px-4 sm:px-6">
+        <ul className="grid overflow-hidden rounded-xl border bg-card shadow-sm sm:grid-cols-2 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
+          {facts.map((fact) => (
+            <li key={fact.label} className="border-b last:border-b-0 sm:[&:nth-child(odd)]:border-r lg:border-r lg:border-b-0 lg:last:border-r-0"><a href={fact.href} className="group flex h-full flex-col gap-1.5 p-5 hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+              <span className="flex items-center gap-2 text-sm text-muted-foreground"><span aria-hidden className={`size-3 rounded-[3px] ${fact.mark}`} />{fact.label}</span>
+              <span className="text-lg leading-snug font-semibold text-pretty group-hover:underline group-hover:underline-offset-4">{fact.value}</span>
+            </a></li>
+          ))}
+        </ul>
+        {sample ? <p className="pt-3 text-sm text-muted-foreground">{copy.sampleNote}</p> : null}
+      </div>
     </header>
   )
 }

@@ -1,7 +1,21 @@
 /** All page wording lives here so it can move to Contentful in step 2. No data in this file. */
 export const copy = {
   site: { title: "Is the internet okay right now?", description: "Measured internet outages and the status of the services people depend on, each linked to its source." },
-  hero: { lastChecked: "Last checked", sampleNote: "Sample data, captured from the real feeds. Not live yet." },
+  hero: {
+    lastChecked: "Last checked",
+    sampleNote: "Sample data, captured from the real feeds. Not live yet.",
+    facts: {
+      places: "Getting online",
+      placesNone: "No outages measured",
+      nationwide: "nationwide outage",
+      disrupted: "disrupted",
+      major: "Major problems",
+      majorNone: "None of the {count} services",
+      minor: "Minor notices",
+      minorNone: "None open",
+      unreadable: "Feeds we couldn't read",
+    },
+  },
   verdict: {
     words: { ok: "Yes.", mostly: "Mostly.", "not-ok": "Not entirely." },
     placeDownOne: "{names} has a nationwide outage, measured by Cloudflare Radar.",
