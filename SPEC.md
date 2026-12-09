@@ -100,6 +100,16 @@ type PageCopy = {
 };
 ```
 
+## Design
+
+Design happens after this spec is approved and before the scaffold.
+
+1. Build one design sample: a single real page from the sample data, with the hero, status panel and signup form.
+2. Anthony reviews it. Iterate until he gives an explicit OK.
+3. Scaffold and build to the approved sample. Later steps match it.
+
+Rules: the look is specific to this product, not a template. Status is readable without color. Works by keyboard and at 375px wide. No card grids, pill shapes, emoji decoration or generic SaaS styling. The sample also settles how regions are shown.
+
 ## Test plan
 
 Runner: Vitest with React Testing Library. `tsc --noEmit` must pass. Each step adds its tests in the same pull request.
