@@ -79,7 +79,7 @@ type Source = { name: string; url: string; fetchedAt: string }; // ISO 8601
 type Region  = { id: string; name: string; status: Status; source: Source };
 type Category = 'cloud' | 'network' | 'developer' | 'work' | 'payments' | 'ai' | 'community' | 'foundations';
 type Service = { id: string; name: string; category: Category; status: Status | 'unknown'; note?: string; source: Source };
-type Outage  = { id: string; location: string; cause: string; scope?: string;
+type Outage  = { id: string; location: string; countryCode?: string; regionId?: string; cause: string; scope?: string;
                  startedAt: string; endedAt: string | null; source: Source };
 type Verdict = { level: 'ok' | 'mostly' | 'not-ok'; line: string; basis: Source[] };
 
@@ -121,6 +121,6 @@ Manual check each step: page loads on the Vercel URL, works by keyboard, readabl
 
 News, headlines, predictions, user accounts, sending alert emails (signup only collects), paid tiers, our own up or down checks of each service (revisit after step 1).
 
-## Open questions
+## Decided at design time
 
-1. Regions: six world regions (my default), or list only countries with an active outage?
+How regions are shown (six world regions, or only places with an active outage) is a UI choice, made when Anthony sees the page. The data supports both: every outage keeps its country code and its world region. A region is never shown as `down` because of one country; the affected country is named.
