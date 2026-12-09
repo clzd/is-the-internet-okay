@@ -3,3 +3,8 @@
 node_modules
 .next
 .vercel
+out
+next-env.d.ts
+*.tsbuildinfo
+coverage
+.DS_Store

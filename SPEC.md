@@ -14,7 +14,7 @@ Stack: Next.js (App Router), TypeScript (strict), Vercel Hobby. Free tiers only.
 | 4 | Alert signup | Email, services to watch (checkboxes), consent checkbox, submit | HubSpot Forms API (step 3). Placeholder until then: validates, sends nothing | n/a |
 | 5 | Footer | Data sources with links, "last checked", repo link | Copy file | n/a |
 
-Step 1 verdict rule (no AI): all up = "Yes." Any degraded and none down = "Mostly." Any down = "Not entirely." The line always names the count, such as "Mostly. 1 of 21 services is degraded."
+Step 1 verdict rule (no AI): anything down (a service reporting a major outage, or an ongoing nationwide outage) = "Not entirely." Otherwise any major trouble = "Mostly." Otherwise "Yes." Minor notices and unreadable feeds never change the word, but the sentence names them. The sentence always names the places and services it relies on.
 
 Status rule for places: a country is `down` if a source lists an active nationwide outage there, `degraded` for any other active outage, else `up`. A world region is `degraded` if any country in it is not `up`, and it names those countries. A world region is never `down`. Confirmed 2026-12-09: Radar outages carry `outage.outageType` (such as NATIONWIDE), `outage.outageCause`, `locations`, `asns`, `startDate`, `endDate` and `linkedUrl`.
 
@@ -57,58 +57,42 @@ Each service is one entry in `src/data/services.ts`: id, name, category, feed UR
 ## Files
 
 ```
-src/app/page.tsx            page, server component
-src/components/             Hero, StatusPanel, OutageList, SignupForm, Footer
-src/content/copy.ts         all page copy, typed as PageCopy (Contentful in step 2)
-src/data/types.ts           the types below
-src/data/services.ts        the service list (id, name, category, feed)
-src/data/sample.ts          typed sample data (step 1, day 1)
-src/data/getSnapshot.ts     the only function components call for data
-src/lib/verdict.ts          verdict rule, pure function
-src/lib/validateSignup.ts   signup validation, pure function
+src/app/page.tsx              page, server component
+src/components/               hero, status-panel, outage-list, signup-form, footer, tracker
+src/components/ui/            shadcn/ui parts
+src/content/copy.ts           all page copy, typed as PageCopy (Contentful in step 2)
+src/data/types.ts             the data types
+src/data/sample.ts            typed sample data, a real capture from 2026-12-09
+src/data/getSnapshot.ts       the only function the page calls for data
+src/lib/status.ts             status at a moment, and the 7 day timeline
+src/lib/verdict.ts            verdict rule, pure function
+src/lib/verdictLine.ts        turns the verdict into sentences from the copy file
+src/lib/validateSignup.ts     signup validation, pure function
+scripts/fetch-snapshot.py     rebuilds the sample capture from the real feeds
 ```
 
 Copy and data never import each other. Components take both as props.
 
 ## Data types
 
-```ts
-type Status = 'up' | 'degraded' | 'down';
-type Source = { name: string; url: string; fetchedAt: string }; // ISO 8601
+The source of truth is `src/data/types.ts`. The shape:
 
-type Region  = { id: string; name: string; status: Status; source: Source };
-type Category = 'cloud' | 'network' | 'developer' | 'work' | 'payments' | 'ai' | 'community' | 'foundations';
-type Service = { id: string; name: string; category: Category; status: Status | 'unknown'; note?: string; source: Source };
-type Outage  = { id: string; location: string; countryCode?: string; regionId?: string; cause: string; scope?: string;
-                 startedAt: string; endedAt: string | null; source: Source };
-type Verdict = { level: 'ok' | 'mostly' | 'not-ok'; line: string; basis: Source[] };
+- `Level` is `up`, `minor`, `degraded` or `down`. `Status` adds `unknown` for a feed that could not be read.
+- `Service` has `incidents[]`, each with a level, title, start, end and link. Its status at any moment is the worst open incident.
+- `Outage` is a measured outage in a country or on one network, with scope, cause, start, end and source.
+- `Snapshot` holds `checkedAt`, the 7 day window, `services` and `outages`.
+- Every service, incident and outage carries a `Source` or a link.
 
-type Snapshot = { checkedAt: string; verdict: Verdict; regions: Region[];
-                  services: Service[]; outages: Outage[] };
-
-type SignupInput = { email: string; services: string[]; consent: boolean };
-type SignupResult = { ok: true } | { ok: false; errors: Partial<Record<keyof SignupInput, string>> };
-
-type PageCopy = {
-  hero: { heading: string; lastCheckedLabel: string };
-  panel: { heading: string; regionsLabel: string; servicesLabel: string;
-           statusLabels: Record<Status, string> };
-  outages: { heading: string; ongoingLabel: string; emptyLabel: string };
-  signup: { heading: string; emailLabel: string; servicesLabel: string;
-            consentLabel: string; submitLabel: string; successMessage: string };
-  footer: { sourcesLabel: string; repoUrl: string };
-};
-```
+Why `minor` exists: on 2026-12-09 Twilio had 42 minor notices in 7 days and Cloudflare 24. Without a minor level both would show as broken all the time. Mapping from Statuspage feeds: `minor` impact is minor, `major` is degraded, `critical` is down.
 
 ## Design
 
-Design happens after this spec is approved and before the scaffold.
+Decided 2026-12-09: a standard status page look, built from proven parts.
 
-1. Build one design sample: a single real page from the sample data, with the hero, status panel and signup form.
-2. Anthony reviews it. Iterate until he gives an explicit OK.
-3. Scaffold and build to the approved sample. Later steps match it.
-
-Rules: the look is specific to this product, not a template. Status is readable without color. Works by keyboard and at 375px wide. No card grids, pill shapes, emoji decoration or generic SaaS styling. The sample also settles how regions are shown.
+- Components: shadcn/ui (button, input, checkbox, label, table, badge).
+- Status rows: Tremor's Tracker, copied into `src/components/tracker.tsx`. Each service shows 7 days as 42 blocks of 4 hours.
+- Status is always written in words next to the colour. Each row opens to the company's own notices, with links.
+- Places: only places with a measured outage are listed, in the outages table. There is no world-region row.
 
 ## Test plan
 

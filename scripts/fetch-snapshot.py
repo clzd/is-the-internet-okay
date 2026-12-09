@@ -98,4 +98,4 @@ for a in d["result"]["annotations"]:
                    "description": a["description"], "startedAt": iso(s), "endedAt": iso(e) if e else None,
                    "source": {"name": "Cloudflare Radar", "url": a.get("linkedUrl") or "https://radar.cloudflare.com/outage-center", "fetchedAt": iso(NOW)}})
     print("place", places[-1]["name"], places[-1]["level"], places[-1]["startedAt"], places[-1]["endedAt"], file=sys.stderr)
-json.dump({"sample": True, "checkedAt": iso(NOW), "windowStart": iso(START), "places": places, "services": services}, open(os.path.join(os.path.dirname(__file__), "sample-snapshot.json"), "w"), indent=1)
+json.dump({"sample": True, "checkedAt": iso(NOW), "windowStart": iso(START), "places": places, "services": services}, open(os.path.join(os.path.dirname(__file__), "..", "src", "data", "sample-snapshot.json"), "w"), indent=1)

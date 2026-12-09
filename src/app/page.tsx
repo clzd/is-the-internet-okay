@@ -1,0 +1,23 @@
+import { copy } from "@/content/copy"
+import { getSnapshot } from "@/data/getSnapshot"
+import { verdict } from "@/lib/verdict"
+import { verdictLines } from "@/lib/verdictLine"
+import { Hero } from "@/components/hero"
+import { StatusPanel } from "@/components/status-panel"
+import { OutageList } from "@/components/outage-list"
+import { SignupForm } from "@/components/signup-form"
+import { Footer } from "@/components/footer"
+
+export default async function Page() {
+  const snapshot = await getSnapshot()
+  const v = verdict(snapshot)
+  return (
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-16 px-4 sm:px-6">
+      <Hero verdict={v} lines={verdictLines(v, copy.verdict)} checkedAt={snapshot.checkedAt} sample={snapshot.sample} site={copy.site} copy={copy.hero} words={copy.verdict.words} />
+      <OutageList outages={snapshot.outages} copy={copy.outages} />
+      <StatusPanel services={snapshot.services} windowStart={snapshot.windowStart} checkedAt={snapshot.checkedAt} copy={copy.panel} />
+      <SignupForm options={snapshot.services.map(({ id, name, category }) => ({ id, name, category }))} copy={copy.signup} categories={copy.panel.categories} />
+      <Footer copy={copy.footer} />
+    </main>
+  )
+}
