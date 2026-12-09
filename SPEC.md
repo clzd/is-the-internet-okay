@@ -16,7 +16,7 @@ Stack: Next.js (App Router), TypeScript (strict), Vercel Hobby. Free tiers only.
 
 Step 1 verdict rule (no AI): all up = "Yes." Any degraded and none down = "Mostly." Any down = "Not entirely." The line always names the count, such as "Mostly. 1 of 21 services is degraded."
 
-Region status rule: a region is `down` if Radar lists an active nationwide outage in it, `degraded` if it lists any other active outage, else `up`. Confirmed 2026-12-09: Radar outages carry `outage.outageType` (such as NATIONWIDE), `outage.outageCause`, `locations`, `asns`, `startDate`, `endDate` and `linkedUrl`.
+Status rule for places: a country is `down` if a source lists an active nationwide outage there, `degraded` for any other active outage, else `up`. A world region is `degraded` if any country in it is not `up`, and it names those countries. A world region is never `down`. Confirmed 2026-12-09: Radar outages carry `outage.outageType` (such as NATIONWIDE), `outage.outageCause`, `locations`, `asns`, `startDate`, `endDate` and `linkedUrl`.
 
 Second outage source: IODA (Georgia Tech), `https://api.ioda.inetintel.cc.gatech.edu/v2/outages/events`, free, no account, confirmed 2026-12-09. Radar and IODA outages are listed with their own source link and never merged into one claim. If both report the same place and time, show one row with both sources.
 
