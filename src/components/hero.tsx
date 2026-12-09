@@ -29,13 +29,11 @@ export function Hero({ verdict: v, lines, checkedAt, sample, site, copy, words }
   return (
     <header>
       <div className={BAND[v.level]}>
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 pt-8 pb-24 sm:px-6 sm:pt-10 sm:pb-28">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-            <h1 className="text-base font-medium sm:text-lg">{site.title}</h1>
-            <p className="text-sm opacity-90">{copy.lastChecked} <LocalTime iso={checkedAt} /></p>
-          </div>
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 pt-10 pb-24 sm:px-6 sm:pt-14 sm:pb-28">
+          <h1 className="font-heading text-[clamp(1.6rem,4.2vw,2.75rem)] leading-tight font-bold tracking-tight text-balance">{site.title}</h1>
           <p className="font-heading text-[clamp(3.5rem,13vw,9rem)] leading-[0.92] font-extrabold tracking-tight" data-testid="verdict-word">{words[v.level]}</p>
           {lines[0] ? <p className="max-w-2xl text-lg leading-snug font-medium text-pretty sm:text-2xl">{lines[0]}</p> : null}
+          <p className="text-sm opacity-80">{copy.lastChecked} <LocalTime iso={checkedAt} /></p>
         </div>
       </div>
 
