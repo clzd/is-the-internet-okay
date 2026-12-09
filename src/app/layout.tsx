@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Fraunces, Geist, Geist_Mono } from "next/font/google";
+import { Gabarito, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { copy } from "@/content/copy";
 
@@ -8,10 +8,9 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-const display = Fraunces({
+const display = Gabarito({
   variable: "--font-display",
   subsets: ["latin"],
-  axes: ["SOFT", "opsz"],
 });
 
 const geistMono = Geist_Mono({
