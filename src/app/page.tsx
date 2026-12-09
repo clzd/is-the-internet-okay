@@ -14,12 +14,14 @@ export default async function Page() {
   return (
     <>
       <Hero verdict={v} lines={verdictLines(v, copy.verdict)} checkedAt={snapshot.checkedAt} sample={snapshot.sample} site={copy.site} copy={copy.hero} words={copy.verdict.words} />
-      <main className="mx-auto flex w-full max-w-5xl flex-col gap-16 px-4 pt-14 sm:px-6">
+      <main className="mx-auto flex w-full max-w-5xl flex-col gap-16 px-4 pt-14 pb-20 sm:px-6">
         <OutageList outages={snapshot.outages} copy={copy.outages} />
         <StatusPanel services={snapshot.services} windowStart={snapshot.windowStart} checkedAt={snapshot.checkedAt} copy={copy.panel} />
-        <SignupForm options={snapshot.services.map(({ id, name, category }) => ({ id, name, category }))} copy={copy.signup} categories={copy.panel.categories} />
-        <Footer copy={copy.footer} />
       </main>
+      <SignupForm options={snapshot.services.map(({ id, name, category }) => ({ id, name, category }))} copy={copy.signup} categories={copy.panel.categories} />
+      <div className="mx-auto w-full max-w-5xl px-4 sm:px-6">
+        <Footer copy={copy.footer} />
+      </div>
     </>
   )
 }
