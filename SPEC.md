@@ -11,7 +11,7 @@ Stack: Next.js (App Router), TypeScript (strict), Vercel Hobby. Free tiers only.
 | 1 | Hero | Question as the heading, one-line verdict, "last checked" time | Step 1: rule below. Step 4: Claude API, from the same data | 5 min, then hourly in step 4 |
 | 2 | Status panel | Regions and services, each `up`, `degraded` or `down`, with a source link | Regions: Cloudflare Radar outages and IODA. Services: 21 public status feeds | 5 min |
 | 3 | Recent outages | Last 10 outages: where, cause, start, end or "ongoing", source link | Cloudflare Radar outages and IODA | 5 min |
-| 4 | Alert signup | Email, services to watch (checkboxes), consent checkbox, submit | HubSpot Forms API (step 3). Placeholder until then: validates, sends nothing | n/a |
+| 4 | Alert signup | Email, services to watch (checkboxes), consent checkbox, submit | HubSpot Forms API (step 3, see Alert signup below) | n/a |
 | 5 | Footer | Data sources with links, "last checked", repo link | Copy file | n/a |
 
 Step 1 verdict rule (no AI): anything down (a service reporting a major outage, or an ongoing nationwide outage) = "Not entirely." Otherwise any major trouble = "Mostly." Otherwise "Yes." Minor notices and unreadable feeds never change the word, but the sentence names them. The sentence always names the places and services it relies on.
@@ -123,6 +123,59 @@ Radar's measured cloud signal for AWS, Google Cloud and Azure (`/radar/origins`)
 - CI: `.github/workflows/ci.yml` runs lint, build, typecheck, tests and the bundle check on every pull request and on main.
 - The page renders the failure states above from hand-built snapshots.
 
+## Alert signup (step 3)
+
+The form posts to our own server route, which checks it again and sends it to HubSpot. The browser never talks to HubSpot. Signup only collects: no alert emails are sent in this step (Out of scope).
+
+### HubSpot setup (Anthony, free plan)
+
+1. A contact property `watched_services`, type multiple checkboxes, one option per service id in `src/data/services.ts` (internal value = our id).
+2. A form "Internet alerts signup" with two fields: Email, and `watched_services`.
+3. Consent on that form: "Consent checkbox for communications", with one subscription type "Internet alerts".
+4. He gives us three values: portal ID, form GUID, subscription type ID. None is a password, but they stay out of the repo anyway.
+
+### Env vars (Vercel Production and Preview, and `.env.local`)
+
+`HUBSPOT_PORTAL_ID`, `HUBSPOT_FORM_GUID`, `HUBSPOT_SUBSCRIPTION_TYPE_ID`. Read only in `src/lib/hubspot.ts`, which imports `server-only`. If any is missing, the route answers "not configured" and the form shows the error state. Nothing is faked.
+
+### The call
+
+`POST https://api.hsforms.com/submissions/v3/integration/submit/{portalId}/{formGuid}` (HubSpot's v3 submit endpoint, no API key needed). Body:
+
+- `fields`: `email`, and `watched_services` as the picked ids joined with `;`.
+- `context`: `pageUri` and `pageName` only. No `hutk` tracking cookie, no IP.
+- `legalConsentOptions.consent`: `consentToProcess: true`, `text` = the consent line on the page, `communications: [{ value: true, subscriptionTypeId, text }]`.
+
+Timeout 8 seconds. One try, no retries.
+
+### Route: `src/app/api/signup/route.ts`
+
+- Runs `validateSignup` on the server with the same service ids. A bad body or missing consent gets 400 and HubSpot is never called.
+- A filled hidden field (`company`, a honeypot for bots) gets a fake 200 and nothing is sent.
+- HubSpot 200 or 204 gives 200. Anything else, a timeout, or missing env vars gives 502. The email is never logged.
+
+### States on the page
+
+| State | Shows |
+|-------|-------|
+| Sending | Button disabled, reads "Sending..." |
+| Sent | Success line, form fields cleared |
+| Invalid | Field errors as today (checked in the browser first, then on the server) |
+| Failed | Error line under the button, everything typed stays, button works again |
+
+Proposed copy (needs Anthony's OK before it ships):
+- success: "You're on the list. HubSpot may send one email to confirm your address."
+- failed: "That didn't go through. Nothing was saved. Try again in a minute."
+
+### Tests
+
+- Route: no consent gives 400 and no fetch. Unknown service id gives 400. Honeypot gives 200 and no fetch. Missing env gives 502.
+- Payload: with fetch mocked, the URL, fields, `;` join, context and `legalConsentOptions` match exactly.
+- HubSpot 400, 500 and a timeout each give 502.
+- Form: shows Sending, then Sent and clears; on 502 shows the error and keeps the email and picks.
+- Secrets: the bundle check also looks for `HUBSPOT_` in `.next/static`.
+- Manual: one real signup on the Vercel preview lands in HubSpot as a contact with the services and consent recorded. Done by Anthony with his own email.
+
 ## Files
 
 ```
@@ -141,7 +194,9 @@ src/data/__fixtures__/        real responses for parser tests
 src/lib/status.ts             status at a moment, and the 7 day timeline
 src/lib/verdict.ts            verdict rule, pure function
 src/lib/verdictLine.ts        turns the verdict into sentences from the copy file
-src/lib/validateSignup.ts     signup validation, pure function
+src/lib/validateSignup.ts     signup validation, pure function, used by the form and the route
+src/lib/hubspot.ts            builds and sends the HubSpot submission, server only
+src/app/api/signup/route.ts   signup endpoint
 scripts/fetch-snapshot.py     rebuilds the sample capture from the real feeds
 ```
 
