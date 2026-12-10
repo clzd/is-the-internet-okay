@@ -78,8 +78,10 @@ export const copy = {
     clear: "Clear",
     consent: "I agree to get these alert emails. I can stop them at any time.",
     submit: "Send me alerts",
+    sending: "Sending...",
     errors: { email: "Enter an email address, like name@example.com.", services: "Pick at least one service to watch.", consent: "Tick the box to agree to the emails." },
-    success: "That looks right. Signups are not switched on yet, so nothing was sent or stored.",
+    success: "You're on the list. HubSpot may send one email to confirm your address.",
+    failed: "That didn't go through. Nothing was saved. Try again in a minute.",
   },
   footer: {
     sources: "Outages by place are measured by Cloudflare Radar and IODA (Georgia Tech). Service status is copied from each company's own status page, so it is only as prompt and as candid as the company is.",

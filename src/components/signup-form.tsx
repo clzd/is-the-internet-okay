@@ -12,26 +12,52 @@ import { Label } from "@/components/ui/label"
 type Option = { id: string; name: string; category: Category }
 type Props = { options: Option[]; copy: PageCopy["signup"]; categories: PageCopy["panel"]["categories"] }
 
-/** Placeholder until step 3. It validates and then sends nothing. */
+type State = "idle" | "sending" | "sent" | "failed"
+
+/** Checks the signup in the browser, then posts it to /api/signup, which sends it to HubSpot. */
 export function SignupForm({ options, copy, categories }: Props) {
   const [email, setEmail] = useState("")
   const [picked, setPicked] = useState<string[]>([])
   const [consent, setConsent] = useState(false)
+  const [company, setCompany] = useState("")
   const [errors, setErrors] = useState<SignupErrors>({})
-  const [done, setDone] = useState(false)
+  const [state, setState] = useState<State>("idle")
 
-  function submit(event: React.FormEvent) {
+  async function submit(event: React.FormEvent) {
     event.preventDefault()
+    if (state === "sending") return
     const result = validateSignup({ email, services: picked, consent }, options.map((o) => o.id))
     setErrors(result.ok ? {} : result.errors)
-    setDone(result.ok)
+    if (!result.ok) return setState("idle")
+    setState("sending")
+    try {
+      const res = await fetch("/api/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), services: picked, consent, company }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; errors?: SignupErrors }
+      if (res.ok && data.ok) {
+        setEmail("")
+        setPicked([])
+        setConsent(false)
+        return setState("sent")
+      }
+      if (res.status === 400 && data.errors) {
+        setErrors(data.errors)
+        return setState("idle")
+      }
+      setState("failed")
+    } catch {
+      setState("failed")
+    }
   }
   const toggle = (id: string, on: boolean) => setPicked((now) => (on ? [...now, id] : now.filter((x) => x !== id)))
   const groups = (Object.keys(categories) as Category[]).map((c) => ({ c, items: options.filter((o) => o.category === c) })).filter((g) => g.items.length)
 
   return (
     <section aria-labelledby="signup-heading" className="bg-[#dce8f8] text-[#0d2240]">
-      <form onSubmit={submit} noValidate className="mx-auto grid w-full max-w-5xl gap-x-12 gap-y-10 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-20">
+      <form onSubmit={submit} noValidate className="relative mx-auto grid w-full max-w-5xl gap-x-12 gap-y-10 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:py-20">
         <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-3">
             <h2 id="signup-heading" className="font-heading text-4xl leading-[1.02] font-bold tracking-tight text-balance sm:text-5xl">{copy.heading}</h2>
@@ -44,6 +70,10 @@ export function SignupForm({ options, copy, categories }: Props) {
             {errors.email ? <p id="email-error" role="alert" className="text-sm font-medium text-[#a11212]">{copy.errors.email}</p> : null}
           </div>
 
+          <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
+            <label>Company <input type="text" name="company" tabIndex={-1} autoComplete="off" value={company} onChange={(e) => setCompany(e.target.value)} /></label>
+          </div>
+
           <div className="flex flex-col gap-2">
             <label className="flex items-start gap-2.5 text-sm leading-snug">
               <Checkbox className="mt-0.5 border-[#0d2240]/50 bg-white" checked={consent} onCheckedChange={(on) => setConsent(on === true)} aria-invalid={!!errors.consent} />
@@ -53,8 +83,11 @@ export function SignupForm({ options, copy, categories }: Props) {
           </div>
 
           <div className="flex flex-col gap-3">
-            <Button type="submit" size="lg" className="h-12 self-start bg-[#0d2240] px-6 text-base text-white hover:bg-[#0d2240]/85">{copy.submit}</Button>
-            {done ? <p role="status" className="max-w-md font-medium">{copy.success}</p> : null}
+            <Button type="submit" size="lg" disabled={state === "sending"} className="h-12 self-start bg-[#0d2240] px-6 text-base text-white hover:bg-[#0d2240]/85">{state === "sending" ? copy.sending : copy.submit}</Button>
+            <div aria-live="polite">
+              {state === "sent" ? <p role="status" className="max-w-md font-medium">{copy.success}</p> : null}
+              {state === "failed" ? <p role="alert" className="max-w-md text-sm font-medium text-[#a11212]">{copy.failed}</p> : null}
+            </div>
           </div>
         </div>
 
