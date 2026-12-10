@@ -37,7 +37,7 @@ export function buildSubmission(s: Signup, c: HubspotConfig, consentText: string
 
 export const TIMEOUT_MS = 8000;
 
-/** One try, no retries. Never throws, never logs the email. */
+/** One try, no retries. Never throws. Logs only the status code or error name, never the body, the email or the ids. */
 export async function submitToHubspot(s: Signup, c: HubspotConfig, consentText: string, page: Page, fetchImpl: typeof fetch = fetch): Promise<boolean> {
   try {
     const res = await fetchImpl(submitUrl(c), {
@@ -47,8 +47,12 @@ export async function submitToHubspot(s: Signup, c: HubspotConfig, consentText: 
       signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: "no-store",
     });
-    return res.status === 200 || res.status === 204;
-  } catch {
+    if (res.status === 200 || res.status === 204) return true;
+    console.error(`HubSpot signup failed: status ${res.status}`);
+    return false;
+  } catch (e) {
+    const name = typeof e === "object" && e !== null && "name" in e && typeof e.name === "string" ? e.name : "unknown error";
+    console.error(`HubSpot signup failed: ${name}`);
     return false;
   }
 }

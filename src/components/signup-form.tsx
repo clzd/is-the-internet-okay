@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import type { PageCopy } from "@/content/copy"
 import type { Category, SignupErrors } from "@/data/types"
 import { validateSignup } from "@/lib/validateSignup"
@@ -22,13 +22,17 @@ export function SignupForm({ options, copy, categories }: Props) {
   const [company, setCompany] = useState("")
   const [errors, setErrors] = useState<SignupErrors>({})
   const [state, setState] = useState<State>("idle")
+  const busy = useRef(false)
+  // Editing after a result clears it, so an old "sent" or "failed" line never sits beside new input.
+  const touched = () => setState((s) => (s === "sending" ? s : "idle"))
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (state === "sending") return
+    if (busy.current) return
     const result = validateSignup({ email, services: picked, consent }, options.map((o) => o.id))
     setErrors(result.ok ? {} : result.errors)
     if (!result.ok) return setState("idle")
+    busy.current = true
     setState("sending")
     try {
       const res = await fetch("/api/signup", {
@@ -50,9 +54,14 @@ export function SignupForm({ options, copy, categories }: Props) {
       setState("failed")
     } catch {
       setState("failed")
+    } finally {
+      busy.current = false
     }
   }
-  const toggle = (id: string, on: boolean) => setPicked((now) => (on ? [...now, id] : now.filter((x) => x !== id)))
+  const toggle = (id: string, on: boolean) => {
+    touched()
+    setPicked((now) => (on ? [...now, id] : now.filter((x) => x !== id)))
+  }
   const groups = (Object.keys(categories) as Category[]).map((c) => ({ c, items: options.filter((o) => o.category === c) })).filter((g) => g.items.length)
 
   return (
@@ -66,7 +75,7 @@ export function SignupForm({ options, copy, categories }: Props) {
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="email" className="text-base">{copy.email}</Label>
-            <Input id="email" type="email" autoComplete="email" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!errors.email} aria-describedby={errors.email ? "email-error" : undefined} className="h-12 border-[#0d2240]/30 bg-white text-base text-foreground md:text-base" />
+            <Input id="email" type="email" autoComplete="email" placeholder="name@example.com" value={email} onChange={(e) => { touched(); setEmail(e.target.value) }} aria-invalid={!!errors.email} aria-describedby={errors.email ? "email-error" : undefined} className="h-12 border-[#0d2240]/30 bg-white text-base text-foreground md:text-base" />
             {errors.email ? <p id="email-error" role="alert" className="text-sm font-medium text-[#a11212]">{copy.errors.email}</p> : null}
           </div>
 
@@ -76,18 +85,16 @@ export function SignupForm({ options, copy, categories }: Props) {
 
           <div className="flex flex-col gap-2">
             <label className="flex items-start gap-2.5 text-sm leading-snug">
-              <Checkbox className="mt-0.5 border-[#0d2240]/50 bg-white" checked={consent} onCheckedChange={(on) => setConsent(on === true)} aria-invalid={!!errors.consent} />
+              <Checkbox className="mt-0.5 border-[#0d2240]/50 bg-white" checked={consent} onCheckedChange={(on) => { touched(); setConsent(on === true) }} aria-invalid={!!errors.consent} aria-describedby={errors.consent ? "consent-error" : undefined} />
               {copy.consent}
             </label>
-            {errors.consent ? <p role="alert" className="text-sm font-medium text-[#a11212]">{copy.errors.consent}</p> : null}
+            {errors.consent ? <p id="consent-error" role="alert" className="text-sm font-medium text-[#a11212]">{copy.errors.consent}</p> : null}
           </div>
 
           <div className="flex flex-col gap-3">
             <Button type="submit" size="lg" disabled={state === "sending"} className="h-12 self-start bg-[#0d2240] px-6 text-base text-white hover:bg-[#0d2240]/85">{state === "sending" ? copy.sending : copy.submit}</Button>
-            <div aria-live="polite">
-              {state === "sent" ? <p role="status" className="max-w-md font-medium">{copy.success}</p> : null}
-              {state === "failed" ? <p role="alert" className="max-w-md text-sm font-medium text-[#a11212]">{copy.failed}</p> : null}
-            </div>
+            <p role="status" className="max-w-md font-medium empty:hidden">{state === "sending" ? <span className="sr-only">{copy.sending}</span> : state === "sent" ? copy.success : null}</p>
+            <p role="alert" className="max-w-md text-sm font-medium text-[#a11212] empty:hidden">{state === "failed" ? copy.failed : null}</p>
           </div>
         </div>
 
@@ -97,7 +104,7 @@ export function SignupForm({ options, copy, categories }: Props) {
             <p aria-hidden className="font-heading text-xl font-bold tracking-tight">{copy.services}</p>
             <p className="flex items-baseline gap-3 text-sm text-muted-foreground">
               <span aria-live="polite">{copy.picked.replace("{count}", String(picked.length)).replace("{total}", String(options.length))}</span>
-              <button type="button" className="font-medium text-foreground underline underline-offset-4" onClick={() => setPicked(picked.length === options.length ? [] : options.map((o) => o.id))}>
+              <button type="button" className="font-medium text-foreground underline underline-offset-4" onClick={() => { touched(); setPicked(picked.length === options.length ? [] : options.map((o) => o.id)) }}>
                 {picked.length === options.length ? copy.clear : copy.all}
               </button>
             </p>

@@ -47,6 +47,38 @@ describe("SignupForm", () => {
     expect(screen.getByRole("checkbox", { name: copy.signup.consent })).not.toBeChecked()
   })
 
+  it("sends once when submit is pressed twice while sending", async () => {
+    const f = vi.fn(() => new Promise<Response>(() => {}))
+    vi.stubGlobal("fetch", f)
+    ui()
+    fill()
+    const form = screen.getByRole("button", { name: copy.signup.submit }).closest("form")!
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    expect(f).toHaveBeenCalledTimes(1)
+  })
+
+  it("sends the hidden honeypot field as company", async () => {
+    const f = vi.fn(async () => Response.json({ ok: true }))
+    vi.stubGlobal("fetch", f)
+    const { container } = ui()
+    fill()
+    fireEvent.change(container.querySelector('input[name="company"]')!, { target: { value: "Bot Inc" } })
+    submit()
+    expect(JSON.parse((f.mock.calls[0] as unknown as [string, RequestInit])[1].body as string).company).toBe("Bot Inc")
+    expect(await screen.findByText(copy.signup.success)).toBeInTheDocument()
+  })
+
+  it("clears the success line once the person edits the form again", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true })))
+    ui()
+    fill()
+    submit()
+    expect(await screen.findByText(copy.signup.success)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(copy.signup.email), { target: { value: "x" } })
+    expect(screen.queryByText(copy.signup.success)).not.toBeInTheDocument()
+  })
+
   it("on a failure shows the error and keeps what was typed", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: false, error: "failed" }, { status: 502 })))
     ui()

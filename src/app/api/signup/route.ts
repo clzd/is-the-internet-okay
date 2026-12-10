@@ -7,6 +7,14 @@ type Body = { email?: unknown; services?: unknown; consent?: unknown; company?: 
 
 /** Signup endpoint. Checks the form again on the server, then sends it to HubSpot. */
 export async function POST(request: Request): Promise<Response> {
+  // Only our own page may post here. Browsers send these headers; a script can fake them,
+  // so HubSpot's confirmation email stays the real check that the address owner agreed.
+  const self = new URL(request.url).host;
+  const origin = request.headers.get("origin");
+  if (request.headers.get("sec-fetch-site") === "cross-site" || (origin && hostOf(origin) !== self)) {
+    return Response.json({ ok: false, error: "forbidden" }, { status: 403 });
+  }
+
   let body: Body;
   try {
     body = await request.json();
@@ -29,7 +37,14 @@ export async function POST(request: Request): Promise<Response> {
   const config = hubspotConfig();
   if (!config) return Response.json({ ok: false, error: "not-configured" }, { status: 502 });
 
-  const origin = new URL(request.url).origin;
-  const sent = await submitToHubspot(input, config, copy.signup.consent, { uri: `${origin}/`, name: copy.site.title });
+  const sent = await submitToHubspot(input, config, copy.signup.consent, { uri: `${new URL(request.url).origin}/`, name: copy.site.title });
   return sent ? Response.json({ ok: true }) : Response.json({ ok: false, error: "failed" }, { status: 502 });
+}
+
+function hostOf(url: string): string | undefined {
+  try {
+    return new URL(url).host;
+  } catch {
+    return undefined;
+  }
 }

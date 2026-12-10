@@ -152,7 +152,9 @@ Timeout 8 seconds. One try, no retries.
 
 - Runs `validateSignup` on the server with the same service ids. A bad body or missing consent gets 400 and HubSpot is never called.
 - A filled hidden field (`company`, a honeypot for bots) gets a fake 200 and nothing is sent.
-- HubSpot 200 or 204 gives 200. Anything else, a timeout, or missing env vars gives 502. The email is never logged.
+- A post from another site (an `Origin` that is not our host, or `Sec-Fetch-Site: cross-site`) gets 403. A script can fake these headers, so HubSpot's confirmation email stays the real check that the address owner agreed.
+- Emails longer than 254 characters are rejected.
+- HubSpot 200 or 204 gives 200. Anything else, a timeout, or missing env vars gives 502. A failure logs only the status code or error name, never the email, the response body or the ids.
 
 ### States on the page
 
@@ -169,10 +171,10 @@ Proposed copy (needs Anthony's OK before it ships):
 
 ### Tests
 
-- Route: no consent gives 400 and no fetch. Unknown service id gives 400. Honeypot gives 200 and no fetch. Missing env gives 502.
+- Route: no consent gives 400 and no fetch. Unknown service id gives 400. Honeypot gives 200 and no fetch. Missing env gives 502. Another site's origin gives 403. Failure logs carry no email or ids.
 - Payload: with fetch mocked, the URL, fields, `;` join, context and `legalConsentOptions` match exactly.
 - HubSpot 400, 500 and a timeout each give 502.
-- Form: shows Sending, then Sent and clears; on 502 shows the error and keeps the email and picks.
+- Form: shows Sending, then Sent and clears; on 502 shows the error and keeps the email and picks. Two quick submits send once. Editing after a result clears the old line.
 - Secrets: the bundle check also looks for `HUBSPOT_` in `.next/static`.
 - Manual: one real signup on the Vercel preview lands in HubSpot as a contact with the services and consent recorded. Done by Anthony with his own email.
 

@@ -4,8 +4,8 @@ import { POST } from "./route"
 
 const ENV = { HUBSPOT_PORTAL_ID: "1234567", HUBSPOT_FORM_GUID: "aaaa-bbbb-cccc", HUBSPOT_SUBSCRIPTION_TYPE_ID: "98765" }
 const good = { email: " name@example.com ", services: ["github", "slack"], consent: true, company: "" }
-const post = (body: unknown) =>
-  POST(new Request("https://internet.foundfixed.com/api/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) }))
+const post = (body: unknown, headers: Record<string, string> = {}) =>
+  POST(new Request("https://internet.foundfixed.com/api/signup", { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) }))
 
 let fetchMock: ReturnType<typeof vi.fn>
 beforeEach(() => {
@@ -40,6 +40,22 @@ describe("POST /api/signup", () => {
     expect((await post({ ...good, email: "nope" })).status).toBe(400)
     expect((await post("not json")).status).toBe(400)
     expect((await post(null)).status).toBe(400)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("accepts a post from our own page", async () => {
+    expect((await post(good, { origin: "https://internet.foundfixed.com", "sec-fetch-site": "same-origin" })).status).toBe(200)
+  })
+
+  it("refuses a post from another site and sends nothing", async () => {
+    expect((await post(good, { origin: "https://evil.example" })).status).toBe(403)
+    expect((await post(good, { "sec-fetch-site": "cross-site" })).status).toBe(403)
+    expect((await post(good, { origin: "null" })).status).toBe(403)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("rejects an email longer than 254 characters", async () => {
+    expect((await post({ ...good, email: `${"a".repeat(250)}@example.com` })).status).toBe(400)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
@@ -103,12 +119,16 @@ describe("POST /api/signup", () => {
     expect((await post(good)).status).toBe(502)
   })
 
-  it("never logs the email", async () => {
+  it("logs only the status or error name on a failure, never the email, body or ids", async () => {
     const spies = (["log", "info", "warn", "error"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}))
-    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 500 }))
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ message: "name@example.com is bad" }), { status: 500 }))
+    await post(good)
+    fetchMock.mockRejectedValueOnce(new DOMException("timed out", "TimeoutError"))
     await post(good)
     await post({ ...good, consent: false })
-    for (const s of spies) for (const call of s.mock.calls) expect(JSON.stringify(call)).not.toContain("name@example.com")
+    const logged = spies.flatMap((s) => s.mock.calls.map((c) => JSON.stringify(c)))
+    expect(logged).toEqual(['["HubSpot signup failed: status 500"]', '["HubSpot signup failed: TimeoutError"]'])
+    for (const line of logged) for (const v of [...Object.values(ENV), "name@example.com"]) expect(line).not.toContain(v)
     spies.forEach((s) => s.mockRestore())
   })
 })
