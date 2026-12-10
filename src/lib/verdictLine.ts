@@ -13,7 +13,8 @@ const fill = (template: string, names: string[], count?: number) =>
 export function verdictLines(v: Verdict, copy: PageCopy["verdict"]): string[] {
   const pick = (names: string[], one: string, many: string) => fill(names.length === 1 ? one : many, names);
   const lines: string[] = [];
-  if (v.level === "unknown") return [copy.nothingRead];
+  const noServices = v.serviceCount > 0 && v.servicesUnreadable.length === v.serviceCount;
+  if (noServices && !v.outageSourcesRead.length) return [copy.nothingRead];
 
   if (v.placesDown.length) lines.push(pick(v.placesDown, copy.placeDownOne, copy.placeDownMany));
   if (v.placesDisrupted.length) lines.push(pick(v.placesDisrupted, copy.placeDisruptedOne, copy.placeDisruptedMany));
@@ -25,9 +26,10 @@ export function verdictLines(v: Verdict, copy: PageCopy["verdict"]): string[] {
 
   if (v.servicesDown.length) lines.push(pick(v.servicesDown, copy.serviceDownOne, copy.serviceDownMany));
   if (v.servicesDegraded.length) lines.push(pick(v.servicesDegraded, copy.serviceDegradedOne, copy.serviceDegradedMany));
-  if (!v.servicesDown.length && !v.servicesDegraded.length) lines.push(fill(copy.noServices, [], v.serviceCount));
+  if (noServices) lines.push(fill(copy.allServicesUnreadable, [], v.serviceCount));
+  else if (!v.servicesDown.length && !v.servicesDegraded.length) lines.push(fill(copy.noServices, [], v.serviceCount));
 
   if (v.servicesMinor.length) lines.push(pick(v.servicesMinor, copy.minorOne, copy.minorMany));
-  if (v.servicesUnreadable.length) lines.push(fill(copy.unreadable, v.servicesUnreadable));
+  if (v.servicesUnreadable.length && !noServices) lines.push(fill(copy.unreadable, v.servicesUnreadable));
   return lines;
 }

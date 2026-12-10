@@ -22,7 +22,7 @@ export type Verdict = {
 /**
  * Fixed rule, no AI. Anything down means "not-ok". Anything with major
  * trouble means "mostly". Minor notices and unreadable feeds never change it.
- * "unknown" only when no source at all could be read.
+ * "unknown" when no service feed could be read.
  */
 export function verdict(snapshot: Snapshot): Verdict {
   const live = snapshot.outages.filter((o) => o.endedAt === null);
@@ -40,8 +40,9 @@ export function verdict(snapshot: Snapshot): Verdict {
     outageSourcesRead: Object.values(snapshot.outageSources).filter((s) => s.ok).map((s) => s.source.name),
     serviceCount: snapshot.services.length,
   };
-  const nothingRead = v.outageSourcesRead.length === 0 && v.servicesUnreadable.length === v.serviceCount && v.serviceCount > 0;
-  const level: VerdictLevel = nothingRead
+  // Decided 2026-12-10: with no service feed readable, the page cannot say "Yes.", whatever the outage sources show.
+  const noServices = v.serviceCount > 0 && v.servicesUnreadable.length === v.serviceCount;
+  const level: VerdictLevel = noServices
     ? "unknown"
     : v.placesDown.length || v.servicesDown.length
       ? "not-ok"

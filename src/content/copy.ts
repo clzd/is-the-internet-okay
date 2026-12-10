@@ -16,6 +16,7 @@ export const copy = {
       unreadable: "Feeds we couldn't read",
       placesUnchecked: "Could not be checked",
       placesPartial: "None measured by {names}",
+      servicesUnchecked: "None of the {count} status feeds could be read",
     },
   },
   verdict: {
@@ -29,6 +30,7 @@ export const copy = {
     outagesPartial: "Outage data is partial: could not read {names}.",
     placesUnchecked: "Places could not be checked: could not read Cloudflare Radar or IODA.",
     nothingRead: "We could not read any of our sources on this check.",
+    allServicesUnreadable: "Could not read any of the {count} service status feeds.",
     serviceDownOne: "{names} reports a major outage.",
     serviceDownMany: "{names} report major outages.",
     serviceDegradedOne: "{names} reports major trouble.",

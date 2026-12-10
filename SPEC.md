@@ -104,9 +104,10 @@ A failure is a timeout, a non-200 status, or a body the parser cannot read.
 | IODA | Outages from Radar only, plus the same line for IODA | Same |
 | Radar and IODA | No outage rows. "Outage data could not be read at {time}". Never "no outages" | The sentence says places could not be checked. The word comes from services only |
 | Token missing | Same as Radar failing | Same as Radar failing |
+| All 21 service feeds | Every service row unknown. Outage rows as usual | The word is "Unknown." The sentence says no service feed could be read |
 | Everything | Every row unknown, the line above, and the word "Unknown" instead of Yes / Mostly / Not entirely | "We could not read any source at {time}" |
 
-To support this, `Snapshot` gains `outageSources: { radar: SourceHealth; ioda: SourceHealth }` where `SourceHealth` is `{ ok: boolean; source: Source }`. `verdict()` gains the "unknown" word only for the all-failed case.
+To support this, `Snapshot` gains `outageSources: { radar: SourceHealth; ioda: SourceHealth }` where `SourceHealth` is `{ ok: boolean; source: Source }`. `verdict()` gains the "Unknown." word when no service feed can be read, even if Radar or IODA still work (decided by Anthony 2026-12-10).
 
 ### Deferred
 

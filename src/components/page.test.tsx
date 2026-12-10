@@ -93,3 +93,14 @@ describe("partial outage data", () => {
     expect(screen.queryByText(copy.hero.facts.placesNone)).toBeNull()
   })
 })
+
+describe("every service feed failing", () => {
+  it("hero says Unknown and never claims no major problems", () => {
+    const snap = { ...sampleSnapshot, services: sampleSnapshot.services.map((s) => ({ ...s, readable: false })) }
+    const v = verdict(snap)
+    render(<Hero verdict={v} lines={verdictLines(v, copy.verdict)} checkedAt={snap.checkedAt} sample={false} site={copy.site} copy={copy.hero} words={copy.verdict.words} />)
+    expect(screen.getByTestId("verdict-word")).toHaveTextContent("Unknown.")
+    expect(screen.getByText("None of the 21 status feeds could be read")).toBeInTheDocument()
+    expect(screen.queryByText(/None of the 21 services/)).toBeNull()
+  })
+})

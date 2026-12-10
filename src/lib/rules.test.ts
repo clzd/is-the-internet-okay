@@ -80,10 +80,17 @@ describe("verdict when sources fail", () => {
     expect(lines).toContain(copy.verdict.placesUnchecked)
     expect(lines).not.toMatch(/no ongoing outage/)
   })
-  it("is unknown only when no source at all could be read", () => {
+  it("is unknown when no source at all could be read", () => {
     const v = verdict(snap([service("A", [], false), service("B", [], false)], [], false, false))
     expect(v.level).toBe("unknown")
     expect(verdictLines(v, copy.verdict)).toEqual([copy.verdict.nothingRead])
-    expect(verdict(snap([service("A", [], false)], [], true, false)).level).toBe("ok")
   })
+  it("is unknown when every service feed fails, even if outage data was read", () => {
+    const v = verdict(snap([service("A", [], false), service("B", [], false)], [], true, true))
+    expect(v.level).toBe("unknown")
+    const lines = verdictLines(v, copy.verdict).join(" ")
+    expect(lines).toContain("Could not read any of the 2 service status feeds.")
+    expect(lines).toContain("list no ongoing outage")
+  })
+  it("still answers when only some service feeds fail", () => expect(verdict(snap([service("A", [], false), service("B")])).level).toBe("ok"))
 })
