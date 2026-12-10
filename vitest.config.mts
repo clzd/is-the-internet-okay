@@ -3,6 +3,12 @@ import { defineConfig } from "vitest/config"
 
 export default defineConfig({
   oxc: { jsx: { runtime: "automatic" } },
-  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  resolve: {
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // server-only throws outside a React server build; tests run the server code directly.
+      "server-only": fileURLToPath(new URL("./vitest.server-only.ts", import.meta.url)),
+    },
+  },
   test: { environment: "jsdom", setupFiles: ["./vitest.setup.ts"], include: ["src/**/*.test.{ts,tsx}"] },
 })

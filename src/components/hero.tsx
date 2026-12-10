@@ -9,6 +9,7 @@ const BAND: Record<VerdictLevel, string> = {
   ok: "bg-[#cdeedd] text-[#0b3a28]",
   mostly: "bg-[#fbe9a6] text-[#3a2c00]",
   "not-ok": "bg-[#fbd9c8] text-[#4a1a0a]",
+  unknown: "bg-zinc-200 text-zinc-900",
 }
 /* Same colours as the service rows below, so a mark means the same thing everywhere. */
 const MARK = { down: "bg-red-600", degraded: "bg-orange-500", minor: "bg-amber-300", unknown: "bg-zinc-300", up: "bg-emerald-500" }
@@ -20,7 +21,9 @@ export function Hero({ verdict: v, lines, checkedAt, sample, site, copy, words }
   const places = [...v.placesDown.map((p) => `${p}: ${f.nationwide}`), ...v.placesDisrupted.map((p) => `${p}: ${f.disrupted}`)]
   const major = [...v.servicesDown, ...v.servicesDegraded]
   const facts = [
-    { label: f.places, href: "#outages-heading", mark: v.placesDown.length ? MARK.down : v.placesDisrupted.length ? MARK.degraded : MARK.up, value: places.length ? places.join(". ") : f.placesNone },
+    v.outageSourcesRead.length
+      ? { label: f.places, href: "#outages-heading", mark: v.placesDown.length ? MARK.down : v.placesDisrupted.length ? MARK.degraded : v.outageSourcesUnreadable.length ? MARK.unknown : MARK.up, value: places.length ? places.join(". ") : v.outageSourcesUnreadable.length ? f.placesPartial.replace("{names}", list(v.outageSourcesRead)) : f.placesNone }
+      : { label: f.places, href: "#outages-heading", mark: MARK.unknown, value: f.placesUnchecked },
     { label: f.major, href: "#services-heading", mark: v.servicesDown.length ? MARK.down : major.length ? MARK.degraded : MARK.up, value: major.length ? list(major) : f.majorNone.replace("{count}", String(v.serviceCount)) },
     { label: f.minor, href: "#services-heading", mark: v.servicesMinor.length ? MARK.minor : MARK.up, value: v.servicesMinor.length ? list(v.servicesMinor) : f.minorNone },
     ...(v.servicesUnreadable.length ? [{ label: f.unreadable, href: "#services-heading", mark: MARK.unknown, value: list(v.servicesUnreadable) }] : []),
