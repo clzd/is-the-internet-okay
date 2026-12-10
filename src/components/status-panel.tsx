@@ -69,7 +69,7 @@ export function StatusPanel({ services, windowStart, checkedAt, copy }: Props) {
                             <li key={i.url + i.startedAt}>
                               <span className="font-medium">{copy.status[i.level]}:</span>{" "}
                               <a href={i.url} className="underline underline-offset-4">{i.title}</a>{" "}
-                              <span className="text-muted-foreground">{formatTime(i.startedAt, local, true)} to {i.endedAt ? formatTime(i.endedAt, local, true) : copy.now.toLowerCase()}</span>
+                              <span className="text-muted-foreground">{formatTime(i.startedAt, local, true)} to {i.endedAt ? formatTime(i.endedAt, local, true) : copy.now.toLowerCase()}{i.endEstimated ? ` (${copy.endNotReported})` : null}</span>
                             </li>
                           ))}
                           {recent.length > 6 ? <li className="text-muted-foreground">{recent.length - 6} more on the <a href={service.source.url} className="underline underline-offset-4">{copy.sourceLabel.toLowerCase()}</a>.</li> : null}

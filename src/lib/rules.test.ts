@@ -12,7 +12,7 @@ const source = { name: "example.com", url: "https://example.com", fetchedAt: NOW
 const incident = (level: Incident["level"], startedAt: string, endedAt: string | null): Incident => ({ title: "t", level, startedAt, endedAt, url: "https://example.com/i" })
 const service = (name: string, incidents: Incident[] = [], readable = true): Service => ({ id: name.toLowerCase(), name, category: "cloud", readable, incidents, source })
 const outage = (location: string, level: Outage["level"], endedAt: string | null): Outage => ({ id: location, location, kind: "country", level, startedAt: "2026-12-09T01:00:00Z", endedAt, source })
-const snap = (services: Service[], outages: Outage[] = []): Snapshot => ({ sample: true, checkedAt: NOW, windowStart: WEEK_AGO, services, outages })
+const snap = (services: Service[], outages: Outage[] = [], radar = true, ioda = true): Snapshot => ({ sample: true, checkedAt: NOW, windowStart: WEEK_AGO, services, outages, outageSources: { radar: { ok: radar, source: { ...source, name: "Cloudflare Radar" } }, ioda: { ok: ioda, source: { ...source, name: "IODA" } } } })
 
 describe("statusAt", () => {
   it("is up with no incidents", () => expect(statusAt(service("A"), NOW)).toBe("up"))
@@ -63,4 +63,27 @@ describe("validateSignup", () => {
   it("rejects a service that is not on the page", () => expect(validateSignup({ email: "name@example.com", services: ["evil"], consent: true }, ids)).toMatchObject({ ok: false }))
   it("rejects missing consent", () => expect(validateSignup({ email: "name@example.com", services: ["github"], consent: false }, ids)).toEqual({ ok: false, errors: { consent: "consent" } }))
   it("reports every problem at once", () => expect(validateSignup({ email: "", services: [], consent: false }, ids)).toEqual({ ok: false, errors: { email: "email", services: "services", consent: "consent" } }))
+})
+
+describe("verdict when sources fail", () => {
+  it("says the outage data is partial when one outage source failed", () => {
+    const v = verdict(snap([service("A")], [], false, true))
+    expect(v).toMatchObject({ level: "ok", outageSourcesUnreadable: ["Cloudflare Radar"], outageSourcesRead: ["IODA"] })
+    const lines = verdictLines(v, copy.verdict).join(" ")
+    expect(lines).toContain("IODA lists no ongoing outage")
+    expect(lines).toContain("Outage data is partial: could not read Cloudflare Radar.")
+  })
+  it("never says no outages when neither outage source could be read; the word comes from services", () => {
+    const v = verdict(snap([service("A", [incident("degraded", "2026-12-09T10:00:00Z", null)])], [], false, false))
+    expect(v.level).toBe("mostly")
+    const lines = verdictLines(v, copy.verdict).join(" ")
+    expect(lines).toContain(copy.verdict.placesUnchecked)
+    expect(lines).not.toMatch(/no ongoing outage/)
+  })
+  it("is unknown only when no source at all could be read", () => {
+    const v = verdict(snap([service("A", [], false), service("B", [], false)], [], false, false))
+    expect(v.level).toBe("unknown")
+    expect(verdictLines(v, copy.verdict)).toEqual([copy.verdict.nothingRead])
+    expect(verdict(snap([service("A", [], false)], [], true, false)).level).toBe("ok")
+  })
 })

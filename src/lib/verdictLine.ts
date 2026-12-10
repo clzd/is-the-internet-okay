@@ -13,10 +13,15 @@ const fill = (template: string, names: string[], count?: number) =>
 export function verdictLines(v: Verdict, copy: PageCopy["verdict"]): string[] {
   const pick = (names: string[], one: string, many: string) => fill(names.length === 1 ? one : many, names);
   const lines: string[] = [];
+  if (v.level === "unknown") return [copy.nothingRead];
 
   if (v.placesDown.length) lines.push(pick(v.placesDown, copy.placeDownOne, copy.placeDownMany));
   if (v.placesDisrupted.length) lines.push(pick(v.placesDisrupted, copy.placeDisruptedOne, copy.placeDisruptedMany));
-  if (!v.placesDown.length && !v.placesDisrupted.length) lines.push(copy.noPlaces);
+  if (!v.outageSourcesRead.length) lines.push(copy.placesUnchecked);
+  else {
+    if (!v.placesDown.length && !v.placesDisrupted.length) lines.push(pick(v.outageSourcesRead, copy.noPlacesOne, copy.noPlacesMany));
+    if (v.outageSourcesUnreadable.length) lines.push(fill(copy.outagesPartial, v.outageSourcesUnreadable));
+  }
 
   if (v.servicesDown.length) lines.push(pick(v.servicesDown, copy.serviceDownOne, copy.serviceDownMany));
   if (v.servicesDegraded.length) lines.push(pick(v.servicesDegraded, copy.serviceDegradedOne, copy.serviceDegradedMany));

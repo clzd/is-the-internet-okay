@@ -63,7 +63,7 @@ Goal: `getSnapshot()` returns live data instead of the 2026-12-09 capture. The p
 - `getSnapshot()` runs on the server only. It fetches every source in parallel and never throws. Each source has an 8 second timeout and sends a plain User-Agent (`is-the-internet-okay`).
 - Cache: `getSnapshot()` is a `"use cache"` function with `cacheLife({ stale: 300, revalidate: 300, expire: 3600 })`. Visitors share one fetch every 5 minutes at most, so the feeds see about 300 requests a day each. If no one visits for an hour the next visitor waits for a fresh fetch.
 - `checkedAt` is the time the fetch ran. `sample` is `false`. Every item's `source.fetchedAt` is that same time.
-- Code layout: `src/data/services.ts` (the 21 entries), `src/data/feeds/` (one parser per format: statuspage, google, rss, aws, slack), `src/data/outages/` (radar, ioda). Each parser is a pure function from the raw response text to incidents or outages, so tests feed it saved fixtures with no network.
+- Code layout: `src/data/services.ts` (the 21 entries), `src/data/feeds/` (one parser per format: statuspage, google, rss, aws, slack), `src/data/outages/` (radar, ioda, merge, token), `src/data/live.ts` (`buildSnapshot`, fetches everything and never throws). Each parser is a pure function from the raw response text to incidents or outages, so tests feed it saved fixtures with no network.
 - The sample capture stays in the repo as the test fixture for the page, and as a fallback in local dev with `USE_SAMPLE=1`. Production never shows it.
 
 ### Services (21 status feeds)
@@ -71,20 +71,26 @@ Goal: `getSnapshot()` returns live data instead of the 2026-12-09 capture. The p
 - Statuspage services read `/api/v2/incidents.json` (the last 50 incidents, which covers the 7 day timeline), not `summary.json`. Impact mapping as in Data types. Maintenance and `none` are skipped.
 - Google Cloud and Workspace: `SERVICE_OUTAGE` is down, `SERVICE_DISRUPTION` is degraded, `SERVICE_INFORMATION` is skipped.
 - Azure RSS: each item in the 7 day window is a degraded incident. The feed has no end time, so an item counts as open for 24 hours from its date, then as ended. The row says "end time not reported".
-- AWS: the body is UTF-16 JSON. Each current event is degraded and open. AWS publishes no history, so the AWS timeline only shows events still listed.
+- AWS: the body is UTF-16 JSON. AWS publishes no history, so the AWS timeline only shows events still listed. Status "0" is resolved. Every other event names one region and counts as `minor`: it shows on the AWS row with the region in its title and never changes the headline word. Decided by Anthony 2026-12-10, because AWS has listed UAE and Bahrain "Region Availability" events as open since March 2026.
 - Slack: `incident` is degraded, `outage` is down. Only active incidents are listed.
 - Only incidents that overlap the 7 day window are kept.
 
 ### Outages (measured)
 
 - Cloudflare Radar: `GET /client/v4/radar/annotations/outages?dateRange=7d&limit=50` with `Authorization: Bearer $CLOUDFLARE_API_TOKEN`. Mapping is the one in Sections (NATIONWIDE is down, anything else degraded, country or network kind). Source link is `linkedUrl`, else the Radar outage center.
-- IODA: `GET /v2/outages/events` for the last 7 days. Only country level events are kept (no regions or single networks), so the list stays short. IODA has no nationwide flag, so an IODA outage is always `degraded`. The minimum score to keep an event is set from a real capture and written here before merge. Source link is the IODA dashboard for that country and time range.
+- IODA: `GET /v2/outages/events?from=&until=&entityType=country` for the last 7 days. Without `entityType` the response stops at 500 events, mostly single networks. IODA has no nationwide flag, so an IODA outage is always `degraded`. Source link is the IODA dashboard for that country and time range. Rules, set from the 2026-12-10 capture (276 country events, 10 kept):
+  - Data sources `bgp`, `ping-slash24` and `gtr` only. The darknet telescope (`merit-nt`) reported 400 hour "outages" in the Netherlands, Sweden and Singapore.
+  - Score at least 5000.
+  - 72 hours or shorter. Longer events are baseline shifts. Known gap: a real shutdown longer than 3 days drops out of IODA (Radar still lists it).
+  - Events on one data source that start at the same minute in 5 or more countries are a collector glitch (60 countries at once in the capture) and are dropped.
+  - Overlapping events in one country (for example `ping-slash24` and `bgp`) become one row.
+  - An event that reaches the end of the query window is ongoing.
 - If Radar and IODA report the same country with overlapping times, the row shows both source links. The level is Radar's.
 - Newest first, at most 10 rows (Sections, row 3).
 
 ### Secrets
 
-- `CLOUDFLARE_API_TOKEN` is set in Vercel (Production and Preview) by Anthony and in `.env.local` locally. It is read only inside `src/data/outages/radar.ts`, which imports `server-only`. It is never sent to the browser, logged, or committed.
+- `CLOUDFLARE_API_TOKEN` is set in Vercel (Production and Preview, done 2026-12-10) and in `.env.local` locally. It is read only inside `src/data/outages/token.ts`, which imports `server-only`. It is never sent to the browser, logged, or committed.
 - IODA and the 21 feeds need no key.
 
 ### When a source fails
@@ -108,11 +114,12 @@ Radar's measured cloud signal for AWS, Google Cloud and Azure (`/radar/origins`)
 
 ### Tests for this step
 
-- Fixtures: `scripts/fetch-snapshot.py` gains a `--fixtures` flag that saves one raw response per format into `src/data/__fixtures__/`. Tests read those files. No test touches the network.
+- Fixtures: one raw response per format, captured 2026-12-10 with curl and saved unchanged in `src/data/__fixtures__/` (URLs and times in its README). Tests read those files. No test touches the network.
 - Each of the five feed parsers and the Radar and IODA parsers: maps a real fixture to the expected incidents or outages, skips maintenance or out of window items, and rejects a malformed body (returns an error, not an empty list).
 - `getSnapshot()` with fetch mocked: one feed times out and only that service is `unknown`; Radar fails and IODA rows still show; both fail and the page says outage data could not be read; every service and outage carries a source.
 - Cache: `getSnapshot` declares `cacheLife` with `revalidate: 300` (checked by unit test on the exported config).
-- Secrets: after `next build`, no file under `.next/static` contains `CLOUDFLARE_API_TOKEN` or the token value (a test runs this check when the build exists, and CI runs it after build).
+- Secrets: after `next build`, no file under `.next/static` contains `CLOUDFLARE_API_TOKEN` or the token value (`scripts/check-bundle.mjs`; a test runs it when a build exists). The token is read only in `src/data/outages/token.ts`, which imports `server-only`.
+- CI: `.github/workflows/ci.yml` runs lint, build, typecheck, tests and the bundle check on every pull request and on main.
 - The page renders the failure states above from hand-built snapshots.
 
 ## Files
@@ -124,7 +131,12 @@ src/components/ui/            shadcn/ui parts
 src/content/copy.ts           all page copy, typed as PageCopy (Contentful in step 2)
 src/data/types.ts             the data types
 src/data/sample.ts            typed sample data, a real capture from 2026-12-09
-src/data/getSnapshot.ts       the only function the page calls for data
+src/data/getSnapshot.ts       the only function the page calls for data, cached 5 minutes
+src/data/live.ts              reads every feed in parallel, never throws
+src/data/services.ts          the 21 services and their feeds
+src/data/feeds/               one parser per feed format
+src/data/outages/             Radar, IODA, and joining their rows
+src/data/__fixtures__/        real responses for parser tests
 src/lib/status.ts             status at a moment, and the 7 day timeline
 src/lib/verdict.ts            verdict rule, pure function
 src/lib/verdictLine.ts        turns the verdict into sentences from the copy file

@@ -1,0 +1,17 @@
+import { execFileSync } from "node:child_process"
+import { existsSync } from "node:fs"
+import { describe, expect, it } from "vitest"
+
+// Runs when a build exists (CI builds first). Locally: npm run build, then npm test.
+describe.runIf(existsSync(".next/static"))("browser bundle", () => {
+  it("does not contain the Cloudflare token or its name", () => {
+    expect(() => execFileSync("node", ["scripts/check-bundle.mjs", ".next/static"], { stdio: "pipe" })).not.toThrow()
+  })
+})
+
+describe("token access", () => {
+  it("is read in one server-only file", async () => {
+    const { readFileSync } = await import("node:fs")
+    expect(readFileSync("src/data/outages/token.ts", "utf8")).toMatch(/^import "server-only";/)
+  })
+})

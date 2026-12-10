@@ -28,4 +28,8 @@ export const sampleSnapshot: Snapshot = {
     endedAt: p.endedAt,
     source: p.source,
   })),
+  outageSources: {
+    radar: { ok: true, source: { name: "Cloudflare Radar", url: "https://radar.cloudflare.com/outage-center", fetchedAt: raw.checkedAt } },
+    ioda: { ok: true, source: { name: "IODA", url: "https://ioda.inetintel.cc.gatech.edu", fetchedAt: raw.checkedAt } },
+  },
 };
