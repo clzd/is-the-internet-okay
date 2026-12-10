@@ -22,7 +22,7 @@ export function Hero({ verdict: v, lines, checkedAt, sample, site, copy, words }
   const major = [...v.servicesDown, ...v.servicesDegraded]
   const facts = [
     v.outageSourcesRead.length
-      ? { label: f.places, href: "#outages-heading", mark: v.placesDown.length ? MARK.down : v.placesDisrupted.length ? MARK.degraded : MARK.up, value: places.length ? places.join(". ") : f.placesNone }
+      ? { label: f.places, href: "#outages-heading", mark: v.placesDown.length ? MARK.down : v.placesDisrupted.length ? MARK.degraded : v.outageSourcesUnreadable.length ? MARK.unknown : MARK.up, value: places.length ? places.join(". ") : v.outageSourcesUnreadable.length ? f.placesPartial.replace("{names}", list(v.outageSourcesRead)) : f.placesNone }
       : { label: f.places, href: "#outages-heading", mark: MARK.unknown, value: f.placesUnchecked },
     { label: f.major, href: "#services-heading", mark: v.servicesDown.length ? MARK.down : major.length ? MARK.degraded : MARK.up, value: major.length ? list(major) : f.majorNone.replace("{count}", String(v.serviceCount)) },
     { label: f.minor, href: "#services-heading", mark: v.servicesMinor.length ? MARK.minor : MARK.up, value: v.servicesMinor.length ? list(v.servicesMinor) : f.minorNone },

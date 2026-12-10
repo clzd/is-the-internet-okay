@@ -11,6 +11,7 @@ type Raw = {
   linkedUrl?: string | null;
   locations?: string[];
   locationsDetails?: { name: string; code: string }[];
+  asns?: (string | number)[];
   asnsDetails?: { asn: string | number; name: string; location?: { name?: string; code?: string } }[];
   outage?: { outageCause?: string; outageType?: string };
 };
@@ -28,7 +29,10 @@ export function parseRadar(text: string, w: Window, fetchedAt: string): Outage[]
     if (!overlaps(start, end, w)) continue;
     const places = a.locationsDetails ?? [];
     const asn = a.asnsDetails?.[0];
-    const isCountry = (a.locations?.length ?? 0) > 0;
+    const type = a.outage?.outageType;
+    // Only the outage type, or a listed network, says this was one network rather than a whole place.
+    const isNetwork = type === "NETWORK" || ((a.asns?.length ?? 0) > 0 && type !== "NATIONWIDE" && type !== "REGIONAL");
+    const isCountry = !isNetwork && (a.locations?.length ?? 0) > 0;
     const source: Source = { name: "Cloudflare Radar", url: a.linkedUrl || RADAR_PAGE, fetchedAt };
     out.push({
       id: `radar-${a.id}`,

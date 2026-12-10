@@ -59,14 +59,28 @@ describe("IODA parser, real country capture", () => {
 describe("mergeOutages", () => {
   it("shows one row with both sources when Radar and IODA report the same country and time", () => {
     const merged = mergeOutages(parseRadar(text("radar-outages.json"), w(RADAR_AT), at), parseIoda(text("ioda-country.json"), w(IODA_AT), at))
-    const py = merged.filter((r) => r.countryCode === "PY")
-    expect(py).toHaveLength(1)
-    expect(py[0]).toMatchObject({ level: "down", source: { name: "Cloudflare Radar" }, alsoSource: { name: "IODA" } })
-    expect(merged.filter((r) => r.countryCode === "PF")).toHaveLength(1)
+    const pf = merged.filter((r) => r.countryCode === "PF")
+    expect(pf).toHaveLength(1)
+    expect(pf[0]).toMatchObject({ level: "down", source: { name: "Cloudflare Radar" }, alsoSource: { name: "IODA" } })
     expect(merged.some((r) => r.countryCode === "TN" && r.source.name === "IODA" && !r.alsoSource)).toBe(true)
   })
   it("lists newest first", () => {
     const merged = mergeOutages(parseRadar(text("radar-outages.json"), w(RADAR_AT), at), [])
     expect(merged.map((r) => r.startedAt)).toEqual([...merged.map((r) => r.startedAt)].sort().reverse())
+  })
+})
+
+describe("review cases", () => {
+  const radar = (a: object) => JSON.stringify({ success: true, result: { annotations: [{ id: 1, startDate: "2026-12-09T00:00:00Z", endDate: null, ...a }] } })
+  it("treats a network outage as one network even when Radar also lists its country", () => {
+    const [row] = parseRadar(radar({ locations: ["CO"], locationsDetails: [{ name: "Colombia", code: "CO" }], asns: [3816], asnsDetails: [{ asn: 3816, name: "COLOMBIA TELECOMUNICACIONES", location: { name: "Colombia", code: "CO" } }], outage: { outageType: "NETWORK", outageCause: "NETWORK_PROBLEM" } }), w(RADAR_AT), at)
+    expect(row).toMatchObject({ kind: "network", location: "Colombia Telecomunicaciones", country: "Colombia", countryCode: undefined, level: "degraded" })
+  })
+  it("keeps an ongoing IODA row separate from a Radar row that already ended", () => {
+    const r = parseRadar(text("radar-outages.json"), w(RADAR_AT), at).filter((x) => x.countryCode === "PY")
+    const i = parseIoda(text("ioda-country.json"), w(IODA_AT), at).filter((x) => x.countryCode === "PY")
+    expect(r[0].endedAt).not.toBeNull()
+    expect(i[0].endedAt).toBeNull()
+    expect(mergeOutages(r, i)).toHaveLength(2)
   })
 })

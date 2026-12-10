@@ -41,7 +41,7 @@ describe("buildSnapshot", () => {
     expect(s.services).toHaveLength(21)
     expect(s.services.every((x) => x.readable)).toBe(true)
     expect(s.outageSources.radar.ok && s.outageSources.ioda.ok).toBe(true)
-    expect(s.outages.find((o) => o.countryCode === "PY")?.alsoSource?.name).toBe("IODA")
+    expect(s.outages.find((o) => o.countryCode === "PF")?.alsoSource?.name).toBe("IODA")
   })
 
   it("puts a source on every service, incident and outage", async () => {

@@ -15,7 +15,8 @@ export function mergeOutages(radar: Outage[], ioda: Outage[]): Outage[] {
   const rows = radar.map((r) => ({ ...r }));
   const rest: Outage[] = [];
   for (const i of ioda) {
-    const match = rows.find((r) => r.kind === "country" && r.countryCode && r.countryCode === i.countryCode && !r.alsoSource && overlap(r, i));
+    // Join only when both agree on whether it is still going, so neither source's claim is hidden.
+    const match = rows.find((r) => r.kind === "country" && r.countryCode && r.countryCode === i.countryCode && !r.alsoSource && overlap(r, i) && (r.endedAt === null) === (i.endedAt === null));
     if (match) match.alsoSource = i.source;
     else rest.push(i);
   }

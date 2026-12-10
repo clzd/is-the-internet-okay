@@ -13,8 +13,13 @@ export const parseStatuspage: Parser = (text, page, w) => {
   for (const i of body.incidents) {
     const level = LEVEL[i.impact ?? ""];
     if (!level) continue;
-    const start = time(i.started_at || i.created_at);
-    const end = i.resolved_at ? time(i.resolved_at) : null;
+    let start: number, end: number | null;
+    try {
+      start = time(i.started_at || i.created_at);
+      end = i.resolved_at ? time(i.resolved_at) : null;
+    } catch {
+      continue; // one bad item does not blank the whole service
+    }
     if (!overlaps(start, end, w)) continue;
     out.push({ title: clip(i.name ?? "Incident"), level, startedAt: iso(start), endedAt: end === null ? null : iso(end), url: i.shortlink || page });
   }

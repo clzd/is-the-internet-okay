@@ -11,7 +11,10 @@ describe.runIf(existsSync(".next/static"))("browser bundle", () => {
 
 describe("token access", () => {
   it("is read in one server-only file", async () => {
-    const { readFileSync } = await import("node:fs")
+    const { readFileSync, readdirSync } = await import("node:fs")
     expect(readFileSync("src/data/outages/token.ts", "utf8")).toMatch(/^import "server-only";/)
+    const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.(ts|tsx)$/.test(f) && !f.endsWith(".test.ts"))
+    const readers = files.filter((f) => readFileSync(`src/${f}`, "utf8").includes("CLOUDFLARE_API_TOKEN"))
+    expect(readers).toEqual(["data/outages/token.ts"])
   })
 })

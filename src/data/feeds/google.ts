@@ -13,8 +13,13 @@ export const parseGoogle: Parser = (text, page, w) => {
   for (const i of body as Raw[]) {
     const level = LEVEL[i.status_impact ?? ""];
     if (!level) continue;
-    const start = time(i.begin);
-    const end = i.end ? time(i.end) : null;
+    let start: number, end: number | null;
+    try {
+      start = time(i.begin);
+      end = i.end ? time(i.end) : null;
+    } catch {
+      continue; // one bad item does not blank the whole service
+    }
     if (!overlaps(start, end, w)) continue;
     const title = cleanTitle(i.external_desc ?? "") || "Incident";
     const url = i.uri ? `${page.replace(/\/$/, "")}/${i.uri.replace(/^\//, "")}` : page;

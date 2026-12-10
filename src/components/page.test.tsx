@@ -77,3 +77,19 @@ describe("page sections, from the sample snapshot", () => {
     expect(screen.getByText(copy.hero.facts.placesUnchecked)).toBeInTheDocument()
   })
 })
+
+describe("partial outage data", () => {
+  const down = (name: string) => ({ ok: false, source: { name, url: "https://example.com", fetchedAt: sampleSnapshot.checkedAt } })
+  it("names only the source that was read when it found nothing", () => {
+    render(<OutageList outages={[]} health={{ ...sampleSnapshot.outageSources, radar: down("Cloudflare Radar") }} checkedAt={sampleSnapshot.checkedAt} copy={copy.outages} />)
+    expect(screen.getByText("IODA measured no outages in the last 7 days.")).toBeInTheDocument()
+    expect(screen.queryByText(copy.outages.empty)).toBeNull()
+  })
+  it("hero does not show a plain no-outages card when a source failed", () => {
+    const snap = { ...sampleSnapshot, outages: [], outageSources: { ...sampleSnapshot.outageSources, radar: down("Cloudflare Radar") } }
+    const v = verdict(snap)
+    render(<Hero verdict={v} lines={verdictLines(v, copy.verdict)} checkedAt={snap.checkedAt} sample={false} site={copy.site} copy={copy.hero} words={copy.verdict.words} />)
+    expect(screen.getByText("None measured by IODA")).toBeInTheDocument()
+    expect(screen.queryByText(copy.hero.facts.placesNone)).toBeNull()
+  })
+})

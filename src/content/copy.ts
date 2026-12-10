@@ -15,6 +15,7 @@ export const copy = {
       minorNone: "None open",
       unreadable: "Feeds we couldn't read",
       placesUnchecked: "Could not be checked",
+      placesPartial: "None measured by {names}",
     },
   },
   verdict: {
@@ -63,6 +64,7 @@ export const copy = {
     sourceUnreadable: "{source} could not be read at",
     allUnreadable: "Outage data could not be read at",
     empty: "No outages were measured in the last 7 days.",
+    emptyFrom: "{names} measured no outages in the last 7 days.",
   },
   signup: {
     heading: "Get an email when something breaks",

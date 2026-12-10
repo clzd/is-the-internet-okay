@@ -23,7 +23,9 @@ export function OutageList({ outages, health, checkedAt, copy }: Props) {
       ) : failed.map((h) => (
         <p key={h.source.name} role="status">{copy.sourceUnreadable.replace("{source}", h.source.name)} <LocalTime iso={checkedAt} />.</p>
       ))}
-      {allFailed ? null : rows.length === 0 ? <p>{copy.empty}</p> : (
+      {allFailed ? null : rows.length === 0 ? (
+        <p>{failed.length ? copy.emptyFrom.replace("{names}", Object.values(health).filter((h) => h.ok).map((h) => h.source.name).join(" and ")) : copy.empty}</p>
+      ) : (
         <Table>
           <TableHeader>
             <TableRow>

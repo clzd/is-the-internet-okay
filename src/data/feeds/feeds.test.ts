@@ -102,3 +102,14 @@ describe("Slack parser, real feed", () => {
   })
   it("rejects a malformed body", () => expect(() => parseSlack('{"status":"ok"}', "https://x", window())).toThrow(FeedError))
 })
+
+describe("review cases", () => {
+  it("skips one bad item instead of blanking the service", () => {
+    const body = JSON.stringify({ incidents: [{ name: "Bad", impact: "major", created_at: "not a date" }, { name: "Good", impact: "minor", created_at: "2026-12-09T00:00:00Z", resolved_at: null }] })
+    expect(parseStatuspage(body, "https://x", window()).map((i) => i.title)).toEqual(["Good"])
+  })
+  it("decodes hex entities in RSS titles", () => {
+    const feed = `<rss version="2.0"><channel><item><title>Caf&#xE9; &#x26; more</title><pubDate>Thu, 10 Dec 2026 10:00:00 Z</pubDate></item></channel></rss>`
+    expect(parseRss(feed, "https://x", window())[0].title).toBe("Café & more")
+  })
+})
