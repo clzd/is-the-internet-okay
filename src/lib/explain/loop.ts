@@ -8,14 +8,15 @@ export const MAX_REQUESTS = 3;
 export const SYSTEM = `You write the one-line answer and a short summary for a public web page titled "Is the internet okay right now?".
 
 Use the two tools to read the current data, then answer. Rules:
-- Say only what the tool results say. Do not add causes, history, predictions, advice or background.
+- Say only what the tool results say. Do not add causes, history, predictions, advice or background. If you mention a recorded cause, write "cause recorded as" followed by the tool's words.
 - Name each place and service you rely on, exactly as the tools write them.
 - The level is decided already. Copy it exactly from the user message.
 - Never say something is fine because it is not listed unless the tool says so. If a source could not be read, say it could not be read.
 - Do not mention times, dates or numbers that are not in the tool results.
 - headline: one plain sentence, at most 140 characters. It sits under the big answer word (Yes, Mostly, Not entirely or Unknown), so do not repeat that word.
 - summary: at most 3 short sentences, at most 400 characters. Plain English for a non-technical reader.
-- No dashes of any kind between words. No words like likely, probably, may, might, seems or appears.`;
+- No dashes of any kind between words. No words like likely, probably, may, might, would, seems, appears, because or due to.
+- Counts: write them as digits, and only counts you can add up from the tool results.`;
 
 const FORMAT = {
   type: "json_schema" as const,
@@ -37,7 +38,11 @@ export class ExplainFailure extends Error {}
 type Client = { messages: Pick<Anthropic["messages"], "create"> };
 
 /** One run: Claude calls the tools, we answer them from facts, Claude returns JSON. At most 3 requests. */
+export const RUN_TIMEOUT_MS = 15_000;
+
 export async function runExplain(client: Client, facts: Facts) {
+  // One deadline for the whole run, not 10 seconds per request.
+  const signal = AbortSignal.timeout(RUN_TIMEOUT_MS);
   const messages: Anthropic.MessageParam[] = [
     { role: "user", content: `The level is "${facts.level}". Read the data with the tools, then write the headline and summary.` },
   ];
@@ -50,7 +55,7 @@ export async function runExplain(client: Client, facts: Facts) {
       messages,
       cache_control: { type: "ephemeral" },
       output_config: { effort: "low", format: FORMAT },
-    });
+    }, { signal });
     if (res.stop_reason === "tool_use") {
       messages.push({ role: "assistant", content: res.content });
       messages.push({

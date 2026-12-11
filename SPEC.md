@@ -185,7 +185,7 @@ Claude writes the hero line and a short summary from the same live data. The rul
 ### The call
 
 - Model: Claude Haiku 5.5 (`claude-haiku-5-5`), the cheapest current model: $0.10 per million input tokens, $0.50 per million output (Anthropic's model table as of 2026-11-03; confirm on the Console pricing page when creating the key). Official SDK `@anthropic-ai/sdk`.
-- `output_config.effort: "low"`, `max_tokens: 1024`, 10 second timeout, no SDK retries (`maxRetries: 0`).
+- `output_config.effort: "low"`, `max_tokens: 1024`, 10 seconds per request and 15 seconds for the whole run, no SDK retries (`maxRetries: 0`).
 - Two tools, run by our code from the snapshot already fetched (no extra network calls):
   - `get_outages`: ongoing measured outages (place, nationwide or not, cause as recorded, source name, start) and which outage sources could be read.
   - `get_service_status`: services with a major outage or major trouble (name, status, the company's incident title, cut to 120 characters), names with minor notices, names whose feed could not be read, and the total count.
@@ -200,10 +200,10 @@ Claude's text is thrown away, and the rule line used, if any of these fail:
 
 1. `level` differs from the rule's level.
 2. Headline or summary is empty, too long, or contains an em or en dash.
-3. It names one of the 21 services that is not currently down, degraded, minor or unreadable.
-4. It names a country (any of the roughly 250 names from `Intl.DisplayNames`) that has no ongoing outage in the snapshot.
-5. It contains a number that is not in the data (service counts, outage counts, years and times from the tool output).
-6. It uses a speculation word: likely, probably, possibly, might, may, could be, expected, seems, appears, rumor, attack, hack.
+3. It names one of the 21 services (or a short form such as Azure, Docker or Claude) that is not currently down, degraded, minor or unreadable. "Cloudflare Radar" the source does not count as Cloudflare the service.
+4. It names a country (the names from `Intl.DisplayNames`, their parts, and common forms such as Turkey, UK, US, UAE) that has no ongoing outage in the snapshot.
+5. It contains a count, in digits or words up to twenty, that is not one of the counts in the data, or a digit not in a company's incident title, or a vague count (several, dozens, thousands).
+6. It uses a speculation or cause word: likely, probably, possibly, might, may, would, should, could be, expected, seems, appears, reportedly, apparently, rumor, attack, hack, cyber, because, due to, caused by. A recorded cause is written as "cause recorded as".
 
 ### Cache and cost
 
@@ -213,7 +213,7 @@ Claude's text is thrown away, and the rule line used, if any of these fail:
 
 ### When it fails
 
-Key missing, API error, timeout, refusal, `max_tokens` stop, more than 3 requests, or a failed check: the hero shows the rule line and no summary. The server logs one line with the reason (error class or the check that failed), never the key and never the text. Failures are not cached, so the next refresh tries again.
+Key missing (no call is made and nothing is logged), API error, timeout, refusal, `max_tokens` stop, more than 3 requests, or a failed check: the hero shows the rule line and no summary. The server logs one line with the reason (error class or the check that failed), never the key and never the text. Failures are not cached, so the next refresh tries again.
 
 ### On the page
 

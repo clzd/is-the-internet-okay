@@ -33,6 +33,8 @@ export async function explainNow(facts: Facts, serviceNames: string[], client = 
 
 /** Claude's headline and summary, or null, and the page shows the rule line. */
 export async function explain(facts: Facts, serviceNames: string[]): Promise<Explanation | null> {
+  // No key (local dev, CI build): skip quietly, no call and nothing cached.
+  if (!claudeClient()) return null;
   try {
     return await cachedExplain(facts, serviceNames);
   } catch {

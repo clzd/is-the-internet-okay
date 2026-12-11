@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { sampleSnapshot } from "@/data/sample";
 import type { Snapshot } from "@/data/types";
 import { checkAnswer } from "./check";
-import { EXPLAIN_CACHE, explainNow } from "./explain";
+import { EXPLAIN_CACHE, explain, explainNow } from "./explain";
 import { toFacts } from "./facts";
 import { MAX_REQUESTS, runExplain } from "./loop";
 
@@ -27,8 +27,23 @@ describe("checkAnswer", () => {
     ["service", { ...good, summary: "Zoom reports a major outage." }],
     ["country", { ...good, summary: "Germany has a nationwide outage." }],
     ["number", { ...good, summary: `${placeDown} has been down for 37 hours.` }],
+    ["number", { ...good, summary: "Seventeen services report trouble." }],
+    ["number", { ...good, summary: "Several services report trouble." }],
+    ["speculation", { ...good, summary: "The outage is due to weather." }],
+    ["service", { ...good, summary: "Azure is down." }],
+    ["country", { ...good, summary: "Turkey has a nationwide outage." }],
+    ["country", { ...good, summary: "The US has a nationwide outage." }],
+    ["shape", { level: facts.level, headline: null, summary: "x" } as unknown as typeof good],
   ])("fails on %s", (reason, answer) => {
     expect(checkAnswer(answer, facts, names)).toEqual({ ok: false, reason });
+  });
+  it("does not let the outage source name stand in for the Cloudflare service", () => {
+    const quiet = { ...facts, services: { ...facts.services, trouble: [], minorNotices: [], unreadable: [] } };
+    expect(checkAnswer({ ...good, summary: "Cloudflare reports major trouble." }, quiet, names)).toEqual({ ok: false, reason: "service" });
+    expect(checkAnswer({ ...good, summary: `Cloudflare Radar measured an outage in ${placeDown}.` }, quiet, names)).toEqual({ ok: true });
+  });
+  it("accepts the total count of services as a digit", () => {
+    expect(checkAnswer({ ...good, summary: `None of the ${facts.services.total} services report trouble.` }, { ...facts, services: { ...facts.services, trouble: [] } }, names)).toEqual({ ok: true });
   });
   it("accepts a short form of a service name only when that service is in the facts", () => {
     const withClaude = { ...facts, services: { ...facts.services, minorNotices: ["Claude (Anthropic)"] } };
@@ -54,7 +69,10 @@ const toolUse = (name: string, id: string) => ({ type: "tool_use", id, name, inp
 const reply = (json: object): Res => ({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(json), citations: null } as Anthropic.TextBlock] });
 const fake = (...responses: (Res | Error)[]) => {
   const create = vi.fn();
-  for (const r of responses) r instanceof Error ? create.mockRejectedValueOnce(r) : create.mockResolvedValueOnce(r);
+  for (const r of responses) {
+    if (r instanceof Error) create.mockRejectedValueOnce(r);
+    else create.mockResolvedValueOnce(r);
+  }
   return { messages: { create } } as unknown as Anthropic & { messages: { create: ReturnType<typeof vi.fn> } };
 };
 
@@ -74,10 +92,18 @@ describe("tool loop", () => {
   });
 
   it.each([
-    ["an API error", new Anthropic.InternalServerError(500, undefined, "boom", new Headers())],
-    ["a timeout", new Anthropic.APIConnectionTimeoutError()],
-  ])("fails on %s", async (_, err) => {
-    await expect(runExplain(fake(err), facts)).rejects.toBeInstanceOf(Error);
+    ["an API error", new Anthropic.InternalServerError(500, undefined, "boom", new Headers()), Anthropic.InternalServerError],
+    ["a timeout", new Anthropic.APIConnectionTimeoutError(), Anthropic.APIConnectionTimeoutError],
+  ])("passes on %s, so the page falls back", async (_, err, cls) => {
+    await expect(runExplain(fake(err), facts)).rejects.toBeInstanceOf(cls);
+  });
+
+  it("sends one deadline for the whole run with every request", async () => {
+    const client = fake({ stop_reason: "tool_use", content: [toolUse("get_outages", "a")] }, reply(good));
+    await runExplain(client, facts);
+    const [a, b] = client.messages.create.mock.calls.map((c) => c[1].signal);
+    expect(a).toBeInstanceOf(AbortSignal);
+    expect(b).toBe(a);
   });
 
   it.each(["refusal", "max_tokens"])("fails on a %s stop", async (stop) => {
@@ -91,13 +117,19 @@ describe("tool loop", () => {
     expect(client.messages.create).toHaveBeenCalledTimes(MAX_REQUESTS);
   });
 
-  it("makes no call without a key", async () => {
-    await expect(explainNow(facts, names, null)).rejects.toThrow("no key");
+  it("explain() returns null without a key and never reaches the API", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    await expect(explain(facts, names)).resolves.toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
   });
 });
 
 describe("cache", () => {
-  it("reuses the same facts' text for up to a day", () => {
-    expect(EXPLAIN_CACHE).toEqual({ stale: 3600, revalidate: 86400, expire: 86400 });
+  it("is a shared remote cache that keeps the same facts' text for a day", async () => {
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync("src/lib/explain/explain.ts", "utf8")).toMatch(/"use cache: remote";\s+cacheLife\(EXPLAIN_CACHE\)/);
+    expect(EXPLAIN_CACHE.revalidate).toBe(86400);
   });
 });
