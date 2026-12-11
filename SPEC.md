@@ -184,7 +184,7 @@ Claude writes the hero line and a short summary from the same live data. The rul
 
 ### The call
 
-- Model: Claude Haiku 5.5 (`claude-haiku-5-5`), the cheapest current model: $0.10 per million input tokens, $0.50 per million output (Anthropic price list, checked 2026-12-10). Official SDK `@anthropic-ai/sdk`.
+- Model: Claude Haiku 5.5 (`claude-haiku-5-5`), the cheapest current model: $0.10 per million input tokens, $0.50 per million output (Anthropic's model table as of 2026-11-03; confirm on the Console pricing page when creating the key). Official SDK `@anthropic-ai/sdk`.
 - `output_config.effort: "low"`, `max_tokens: 1024`, 10 second timeout, no SDK retries (`maxRetries: 0`).
 - Two tools, run by our code from the snapshot already fetched (no extra network calls):
   - `get_outages`: ongoing measured outages (place, nationwide or not, cause as recorded, source name, start) and which outage sources could be read.
@@ -192,7 +192,7 @@ Claude writes the hero line and a short summary from the same live data. The rul
 - At most 3 requests per run (one tool round, then the answer). A run that does not finish by then counts as a failure.
 - The answer is structured JSON (`output_config.format`): `level`, `headline` (one sentence, at most 140 characters), `summary` (at most 3 sentences, at most 400 characters).
 - System prompt: say only what the tools return; name each place and service you rely on; no causes, predictions, history or advice beyond the tool data; plain English, no dashes.
-- Prompt caching: skipped. The fixed part (system prompt and tools) is about 700 tokens, below Haiku's minimum cacheable size, and each run costs a fraction of a cent anyway.
+- Prompt caching: on, with automatic caching (`cache_control: { type: "ephemeral" }` on the request). The second request in each run re-sends the first one's text, so it reads it from cache at a tenth of the price. Haiku 5.5 caches prompts from 512 tokens. The saving is small but costs one line.
 
 ### Checks (`src/lib/explain/check.ts`, pure function)
 
