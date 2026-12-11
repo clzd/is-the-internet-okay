@@ -104,3 +104,21 @@ describe("every service feed failing", () => {
     expect(screen.queryByText(/None of the 21 services/)).toBeNull()
   })
 })
+
+describe("hero with Claude's text", () => {
+  const v = verdict(sampleSnapshot)
+  const props = { verdict: v, lines: verdictLines(v, copy.verdict), checkedAt: sampleSnapshot.checkedAt, sample: false, site: copy.site, copy: copy.hero, words: copy.verdict.words }
+
+  it("shows Claude's headline and summary with the note", () => {
+    render(<Hero {...props} explanation={{ headline: "Paraguay has a nationwide outage.", summary: "Cloudflare Radar measured it." }} />)
+    expect(screen.getByTestId("verdict-line")).toHaveTextContent("Paraguay has a nationwide outage.")
+    expect(screen.getByTestId("verdict-summary")).toHaveTextContent("Cloudflare Radar measured it.")
+    expect(screen.getByText(copy.hero.writtenBy)).toBeInTheDocument()
+  })
+
+  it("shows the rule line and no summary without it", () => {
+    render(<Hero {...props} explanation={null} />)
+    expect(screen.getByTestId("verdict-line")).toHaveTextContent(props.lines[0])
+    expect(screen.queryByTestId("verdict-summary")).toBeNull()
+  })
+})

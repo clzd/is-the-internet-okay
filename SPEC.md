@@ -233,8 +233,9 @@ src/lib/explain/facts.ts    snapshot -> facts (the cache key) and the two tool o
 src/lib/explain/tools.ts    tool definitions and the handlers that answer from facts
 src/lib/explain/client.ts   the API call and tool loop, server only
 src/lib/explain/check.ts    the checks above, pure function
+src/lib/explain/loop.ts     system prompt, structured answer, the tool loop (takes the client, so tests mock it)
 src/lib/explain/explain.ts  cached entry point, returns { headline, summary } or null
-scripts/sample-verdicts.ts  runs real calls on saved snapshots and the live one, prints results for review
+src/lib/explain/samples.live.test.ts  real calls on saved snapshots and the live one, printed for review (LIVE_SAMPLES=1)
 ```
 
 ### Tests
@@ -245,7 +246,7 @@ scripts/sample-verdicts.ts  runs real calls on saved snapshots and the live one,
 - Missing key returns null with no API call.
 - Page: shows Claude's headline and summary when given; the rule line and no summary when null.
 - Secrets: `ANTHROPIC_API_KEY` is read in one server-only file; the bundle check covers it.
-- Manual: run `scripts/sample-verdicts.ts` on the 2026-12-09 capture, an all-clear snapshot, an everything-down snapshot and the live data. Anthony reads the results before anything ships.
+- Manual: run the live samples (`samples.live.test.ts`, skipped unless `LIVE_SAMPLES=1`) on the 2026-12-09 capture, an all-clear snapshot, an everything-down snapshot and the live data. Anthony reads the results before anything ships.
 
 ## Files
 
