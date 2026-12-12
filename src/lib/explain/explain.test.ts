@@ -27,7 +27,7 @@ describe("checkAnswer", () => {
     ["service", { ...good, summary: "Zoom reports a major outage." }],
     ["country", { ...good, summary: "Germany has a nationwide outage." }],
     ["number", { ...good, summary: `${placeDown} has been down for 37 hours.` }],
-    ["number", { ...good, summary: "Seventeen services report trouble." }],
+    ["number", { ...good, summary: "Nineteen services report trouble." }],
     ["number", { ...good, summary: "Several services report trouble." }],
     ["speculation", { ...good, summary: "The outage is due to weather." }],
     ["service", { ...good, summary: "Azure is down." }],

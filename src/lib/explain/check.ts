@@ -4,7 +4,7 @@ export type Answer = { level: string; headline: string; summary: string };
 export type CheckResult = { ok: true } | { ok: false; reason: string };
 
 const SPECULATION =
-  /\b(likely|unlikely|probably|possibly|perhaps|might|may|maybe|could be|would|should|expected|expects?|seems?|appears?|reportedly|presumably|apparently|potentially|suspected|rumou?rs?|attacks?|hack(ed|ers?|ing)?|cyber\w*|because|due to|caused by)\b/i;
+  /\b(likely|unlikely|probably|possibly|perhaps|might|may|maybe|could be|would|should|expected|expects?|seems?|appears?|looks?|reportedly|presumably|apparently|potentially|suspected|rumou?rs?|attacks?|hack(ed|ers?|ing)?|cyber\w*|because|due to|caused by)\b/i;
 const DASH = /[‒-―]|\s-\s/;
 const NUMBER_WORDS: Record<string, number> = {
   zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -84,8 +84,10 @@ export function checkAnswer(answer: Answer, facts: Facts, allServiceNames: strin
   for (const country of COUNTRIES) if (has(text, country) && !has(placesText, country)) return { ok: false, reason: "country" };
 
   // Numbers: only counts from the facts, or digits inside the company's own incident titles.
-  const counts = new Set([s.total, s.trouble.length, s.minorNotices.length, s.unreadable.length, facts.outages.places.length,
-    s.total - s.trouble.length, s.trouble.filter((t) => t.status === "major outage").length, s.trouble.filter((t) => t.status === "major trouble").length]);
+  const read = s.total - s.unreadable.length;
+  const counts = new Set([s.total, read, s.trouble.length, s.minorNotices.length, s.unreadable.length, facts.outages.places.length,
+    s.total - s.trouble.length, read - s.trouble.length, read - s.trouble.length - s.minorNotices.length,
+    s.trouble.filter((t) => t.status === "major outage").length, s.trouble.filter((t) => t.status === "major trouble").length]);
   const titleDigits = s.trouble.flatMap((t) => t.incidents.join(" ").match(/\d+/g) ?? []);
   for (const n of text.match(/\d+/g) ?? []) if (!counts.has(Number(n)) && !titleDigits.includes(n)) return { ok: false, reason: "number" };
   for (const [word, n] of Object.entries(NUMBER_WORDS)) if (new RegExp(`\\b${word}\\b`, "i").test(text) && !counts.has(n)) return { ok: false, reason: "number" };

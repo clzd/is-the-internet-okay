@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Real Claude calls on saved and live snapshots, printed for review. Costs about a tenth of a cent.
 // Run: LIVE_SAMPLES=1 node --env-file=.env.local node_modules/.bin/vitest run src/lib/explain/samples
 import Anthropic from "@anthropic-ai/sdk";
