@@ -1,8 +1,9 @@
 import type { PageCopy } from "@/content/copy"
 import type { Verdict, VerdictLevel } from "@/lib/verdict"
 import { LocalTime } from "@/components/local-time"
+import type { Explanation } from "@/lib/explain/explain"
 
-type Props = { verdict: Verdict; lines: string[]; checkedAt: string; sample: boolean; site: PageCopy["site"]; copy: PageCopy["hero"]; words: PageCopy["verdict"]["words"] }
+type Props = { verdict: Verdict; lines: string[]; checkedAt: string; sample: boolean; site: PageCopy["site"]; copy: PageCopy["hero"]; words: PageCopy["verdict"]["words"]; explanation?: Explanation | null }
 
 /* The band takes the colour of the answer. Text colours are picked to pass contrast on each. */
 const BAND: Record<VerdictLevel, string> = {
@@ -16,7 +17,8 @@ const MARK = { down: "bg-red-600", degraded: "bg-orange-500", minor: "bg-amber-3
 
 const list = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`)
 
-export function Hero({ verdict: v, lines, checkedAt, sample, site, copy, words }: Props) {
+export function Hero({ verdict: v, lines, checkedAt, sample, site, copy, words, explanation }: Props) {
+  const line = explanation?.headline ?? lines[0]
   const f = copy.facts
   const places = [...v.placesDown.map((p) => `${p}: ${f.nationwide}`), ...v.placesDisrupted.map((p) => `${p}: ${f.disrupted}`)]
   const major = [...v.servicesDown, ...v.servicesDegraded]
@@ -40,7 +42,13 @@ export function Hero({ verdict: v, lines, checkedAt, sample, site, copy, words }
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 pt-10 pb-24 sm:px-6 sm:pt-14 sm:pb-28">
           <h1 className="font-heading text-[clamp(1.25rem,2.6vw,1.75rem)] leading-tight font-bold tracking-tight text-balance">{site.title}</h1>
           <p className="font-heading text-[clamp(3.5rem,13vw,9rem)] leading-[0.92] font-bold tracking-tight" data-testid="verdict-word">{words[v.level]}</p>
-          {lines[0] ? <p className="max-w-2xl text-lg leading-snug font-medium text-pretty sm:text-2xl">{lines[0]}</p> : null}
+          {line ? <p className="max-w-2xl text-lg leading-snug font-medium text-pretty sm:text-2xl" data-testid="verdict-line">{line}</p> : null}
+          {explanation ? (
+            <div className="max-w-2xl" data-testid="verdict-summary">
+              <p className="text-base leading-snug text-pretty">{explanation.summary}</p>
+              <p className="pt-1 text-sm opacity-80">{copy.writtenBy}</p>
+            </div>
+          ) : null}
           <p className="text-sm opacity-80">{copy.lastChecked} <LocalTime iso={checkedAt} /></p>
         </div>
       </div>

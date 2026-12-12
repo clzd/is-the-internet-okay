@@ -4,6 +4,7 @@ export const copy = {
   hero: {
     lastChecked: "Last checked",
     sampleNote: "Sample data, captured from the real feeds. Not live yet.",
+    writtenBy: "Written by Claude from the sources on this page.",
     facts: {
       places: "Getting online",
       placesNone: "No outages measured",

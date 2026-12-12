@@ -8,7 +8,7 @@ Stack: Next.js (App Router), TypeScript (strict), Vercel Hobby. Free tiers only.
 
 | # | Section | Shows | Data source (final) | Refresh |
 |---|---------|-------|---------------------|---------|
-| 1 | Hero | Question as the heading, one-line verdict, "last checked" time | Step 1: rule below. Step 4: Claude API, from the same data | 5 min, then hourly in step 4 |
+| 1 | Hero | Question as the heading, one-line verdict, "last checked" time | Step 1: rule below. Step 4: Claude API, from the same data | Data every 5 min. Claude's line when the facts change (step 4) |
 | 2 | Status panel | Regions and services, each `up`, `degraded` or `down`, with a source link | Regions: Cloudflare Radar outages and IODA. Services: 21 public status feeds | 5 min |
 | 3 | Recent outages | Last 10 outages: where, cause, start, end or "ongoing", source link | Cloudflare Radar outages and IODA | 5 min |
 | 4 | Alert signup | Email, services to watch (checkboxes), consent checkbox, submit | HubSpot Forms API (step 3, see Alert signup below) | n/a |
@@ -178,6 +178,76 @@ Proposed copy (needs Anthony's OK before it ships):
 - Secrets: the bundle check also looks for `HUBSPOT_` in `.next/static`.
 - Manual: one real signup on the Vercel preview lands in HubSpot as a contact with the services and consent recorded. Done by Anthony with his own email.
 
+## Explain (step 4)
+
+Claude writes the hero line and a short summary from the same live data. The rule from step 1 still decides the word (Yes, Mostly, Not entirely, Unknown) and stays as the fallback line. Claude's text ships only if it passes the checks below; otherwise the page shows the rule line, as today.
+
+### The call
+
+- Model: Claude Haiku 5.5 (`claude-haiku-5-5`), the cheapest current model: $0.10 per million input tokens, $0.50 per million output (Anthropic's model table as of 2026-11-03; confirm on the Console pricing page when creating the key). Official SDK `@anthropic-ai/sdk`.
+- `output_config.effort: "low"`, `max_tokens: 1024`, 10 seconds per request and 15 seconds for the whole run, no SDK retries (`maxRetries: 0`).
+- Two tools, run by our code from the snapshot already fetched (no extra network calls):
+  - `get_outages`: ongoing measured outages (place, nationwide or not, cause as recorded, source name, start) and which outage sources could be read.
+  - `get_service_status`: services with a major outage or major trouble (name, status, the company's incident title, cut to 120 characters), names with minor notices, names whose feed could not be read, and the total count.
+- At most 3 requests per run (one tool round, then the answer). A run that does not finish by then counts as a failure.
+- The answer is structured JSON (`output_config.format`): `level`, `headline` (one sentence, at most 140 characters), `summary` (at most 3 sentences, at most 400 characters).
+- System prompt: say only what the tools return; name each place and service you rely on; no causes, predictions, history or advice beyond the tool data; plain English, no dashes.
+- Prompt caching: on, with automatic caching (`cache_control: { type: "ephemeral" }` on the request). The second request in each run re-sends the first one's text, so it reads it from cache at a tenth of the price. Haiku 5.5 caches prompts from 512 tokens. The saving is small but costs one line.
+
+### Checks (`src/lib/explain/check.ts`, pure function)
+
+Claude's text is thrown away, and the rule line used, if any of these fail:
+
+1. `level` differs from the rule's level.
+2. Headline or summary is empty, too long, or contains an em or en dash.
+3. It names one of the 21 services (or a short form such as Azure, Docker or Claude) that is not currently down, degraded, minor or unreadable. "Cloudflare Radar" the source does not count as Cloudflare the service.
+4. It names a country (the names from `Intl.DisplayNames`, their parts, and common forms such as Turkey, UK, US, UAE) that has no ongoing outage in the snapshot.
+5. It contains a count, in digits or words up to twenty, that is not one of the counts in the data, or a digit not in a company's incident title, or a vague count (several, dozens, thousands).
+6. It uses a speculation or cause word: likely, probably, possibly, might, may, would, should, could be, expected, seems, appears, reportedly, apparently, rumor, attack, hack, cyber, because, due to, caused by. A recorded cause is written as "cause recorded as".
+
+### Cache and cost
+
+- `explain(facts)` is a `"use cache: remote"` function, so all Vercel instances share it. `facts` is the level, the sorted names of places and services that are down or degraded, the unreadable sources, and the minor names. The cache key is those facts, so Claude is called only when they change. The same facts reuse the same text for up to 24 hours (`cacheLife({ stale: 3600, revalidate: 86400, expire: 86400 })`).
+- Expected cost: one run is about 3,500 input and 700 output tokens, about $0.0007. A few changes a day is under $0.10 a month. Worst case, if the facts changed on every 5 minute data refresh all month, is about $6, which the $5 monthly spend limit on the Console stops. When the limit is hit, calls fail and the rule line shows.
+- Why not a strict hourly timer: it would show the rule line for up to an hour after every change, because a line written for old facts is never shown.
+
+### When it fails
+
+Key missing (no call is made and nothing is logged), API error, timeout, refusal, `max_tokens` stop, more than 3 requests, or a failed check: the hero shows the rule line and no summary. The server logs one line with the reason (error class or the check that failed), never the key and never the text. Failures are not cached, so the next refresh tries again.
+
+### On the page
+
+- The word: unchanged (rule).
+- The line under the word: Claude's headline, or the rule line on failure.
+- Under it, Claude's summary in smaller text, with a note: "Written by Claude from the sources on this page." (proposed copy, needs Anthony's OK).
+- The facts row below the band is unchanged and stays rule-built, so every claim in Claude's text has a linked row on the page.
+
+### Secrets
+
+`ANTHROPIC_API_KEY` in `.env.local` and Vercel (Production and Preview). Read only in `src/lib/explain/client.ts`, which imports `server-only`. The bundle check also looks for `ANTHROPIC_API_KEY`, `sk-ant-` and the key value.
+
+### Files
+
+```
+src/lib/explain/facts.ts    snapshot -> facts (the cache key) and the two tool outputs
+src/lib/explain/tools.ts    tool definitions and the handlers that answer from facts
+src/lib/explain/client.ts   the API call and tool loop, server only
+src/lib/explain/check.ts    the checks above, pure function
+src/lib/explain/loop.ts     system prompt, structured answer, the tool loop (takes the client, so tests mock it)
+src/lib/explain/explain.ts  cached entry point, returns { headline, summary } or null
+src/lib/explain/samples.live.test.ts  real calls on saved snapshots and the live one, printed for review (LIVE_SAMPLES=1)
+```
+
+### Tests
+
+- `check`: passes a good answer; fails each of the 6 checks with one case each.
+- Tool loop with the SDK mocked: answers `get_outages` and `get_service_status` from facts; a correct answer goes through; API error, timeout, refusal, `max_tokens` and a 4th request each return null.
+- `facts`: two snapshots that differ only in times or incident ids give the same key.
+- Missing key returns null with no API call.
+- Page: shows Claude's headline and summary when given; the rule line and no summary when null.
+- Secrets: `ANTHROPIC_API_KEY` is read in one server-only file; the bundle check covers it.
+- Manual: run the live samples (`samples.live.test.ts`, skipped unless `LIVE_SAMPLES=1`) on the 2026-12-09 capture, an all-clear snapshot, an everything-down snapshot and the live data. Anthony reads the results before anything ships.
+
 ## Files
 
 ```
@@ -235,7 +305,7 @@ Runner: Vitest with React Testing Library. `tsc --noEmit` must pass. Each step a
 | 1 days 2 to 3 | See "Tests for this step" under Live data |
 | 2 Content | Contentful response maps to `PageCopy`. Missing field falls back to `copy.ts` |
 | 3 Signups | Server rejects a post without consent. HubSpot call is mocked: correct payload, error path shown to the user |
-| 4 Explain | Claude's verdict is rejected and the rule verdict used if it names anything not in the snapshot. Cached hourly. API failure falls back to the rule |
+| 4 Explain | See Explain (step 4), Tests |
 | 5 Tests | 15 saved snapshots, each with an expected verdict level. Eval runs in GitHub Actions on push |
 | 6 Tools | MCP tools "is this service down?" and "what broke today?" return snapshot data for fixtures |
 | 7 Skill | The add-a-service skill produces a service whose parser test passes |

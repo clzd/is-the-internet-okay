@@ -25,4 +25,12 @@ describe("token access", () => {
     const readers = files.filter((f) => readFileSync(`src/${f}`, "utf8").includes("HUBSPOT_"))
     expect(readers).toEqual(["lib/hubspot.ts"])
   })
+
+  it("reads the Anthropic key in one server-only file", async () => {
+    const { readFileSync, readdirSync } = await import("node:fs")
+    expect(readFileSync("src/lib/explain/client.ts", "utf8")).toMatch(/^import "server-only";/)
+    const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.(ts|tsx)$/.test(f) && !f.endsWith(".test.ts"))
+    const readers = files.filter((f) => readFileSync(`src/${f}`, "utf8").includes("ANTHROPIC_API_KEY"))
+    expect(readers).toEqual(["lib/explain/client.ts"])
+  })
 })
