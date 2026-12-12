@@ -226,7 +226,14 @@ Key missing (no call is made and nothing is logged), API error, timeout, refusal
 
 `ANTHROPIC_API_KEY` in `.env.local` and Vercel (Production and Preview). Read only in `src/lib/explain/client.ts`, which imports `server-only`. The bundle check also looks for `ANTHROPIC_API_KEY`, `sk-ant-` and the key value.
 
-### Files
+### Analytics (detour, not a plan step)
+
+- Vercel Web Analytics (`@vercel/analytics/next`) and Google Analytics 4 (`@next/third-parties/google`), both in `src/app/layout.tsx`.
+- GA4 loads only when `NEXT_PUBLIC_GA_ID` is set (Vercel Production and Preview, and `.env.local`). The ID is public, not a secret.
+- No consent banner, by Anthony's call: a not-for-profit learning project.
+- Tests: `src/app/layout.test.tsx` checks both load, and GA4 stays out without the ID.
+
+## Files
 
 ```
 src/lib/explain/facts.ts    snapshot -> facts (the cache key) and the two tool outputs
